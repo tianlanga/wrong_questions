@@ -14,6 +14,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Fetch and verify offline model
+        run: |
+          cd app/src/main/assets
+          curl --retry 3 -fL 'https://huggingface.co/guoguo27/handwriting-segmenter/resolve/5b35de75b65da89fddc62e177b002f35b3b1f620/finetuned_e.onnx?download=true' -o seg.onnx
+          echo 'e396488615dff875476934b2d43c94ecc1d1545ad608e67be79bf8ef9d0b0087  seg.onnx' | sha256sum -c -
+          curl -fsSL https://raw.githubusercontent.com/Illvuu/handwriting-segmenter/main/NOTICE -o SEGMENT-NOTICE.txt
+          curl -fsSL https://raw.githubusercontent.com/Illvuu/handwriting-segmenter/main/LICENSE -o SEGMENT-LICENSE.txt
       - run: node tests/ink.cjs
       - run: gradle :app:assembleDebug --stacktrace
       - uses: actions/upload-artifact@v4
