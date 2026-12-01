@@ -1,9 +1,8 @@
 import os,json,urllib.request,zipfile,pathlib,hashlib
 root=pathlib.Path('/tmp/apkdelta');root.mkdir(exist_ok=True)
 def apk(artifact,name):
- req=urllib.request.Request(f'https://api.github.com/repos/tianlanga/wrong_questions/actions/artifacts/{artifact}/zip',headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'User-Agent':'shiti-delta'})
- with urllib.request.urlopen(req,timeout=180) as src,open(root/(name+'.zip'),'wb') as out:
-  import shutil;shutil.copyfileobj(src,out)
+ import subprocess
+ subprocess.run(['curl','-fsSL','--retry','2','--max-time','180','-H','Authorization: Bearer '+os.environ['GH_TOKEN'],f'https://api.github.com/repos/tianlanga/wrong_questions/actions/artifacts/{artifact}/zip','-o',str(root/(name+'.zip'))],check=True)
  with zipfile.ZipFile(root/(name+'.zip')) as z:
   n=next(x for x in z.namelist() if x.endswith('.apk'));p=root/(name+'.apk');p.write_bytes(z.read(n));return p
 old=apk(15465147851,'old');new=apk(15486091826,'new');a=old.read_bytes();b=new.read_bytes();za=zipfile.ZipFile(old);zb=zipfile.ZipFile(new)
