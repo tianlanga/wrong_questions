@@ -14,6 +14,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Bundle pinned RapidLaTeXOCR models
+        run: |
+          mkdir -p app/src/main/assets/formula && cd app/src/main/assets/formula
+          base=https://github.com/RapidAI/RapidLaTeXOCR/releases/download/v0.0.0
+          for pair in encoder.onnx:89008136 decoder.onnx:50952726 image_resizer.onnx:38967751 tokenizer.json:24174; do
+            name=${pair%:*}; curl --retry 3 -fsSL "$base/$name" -o "$name"; test "$(stat -c %s "$name")" = "${pair#*:}"
+          done
+          python -c 'import json; assert json.load(open("tokenizer.json"))["model"]["vocab"]'
       - run: node tests/ink.cjs
       - run: gradle :app:assembleDebug --stacktrace
       - uses: actions/upload-artifact@v4
