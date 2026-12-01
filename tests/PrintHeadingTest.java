@@ -1,0 +1,2 @@
+package cn.local.notebook;
+class PrintHeadingTest{public static void main(String[] args){String[] input={"14","第14页","P14","p. 14","14-16","错题订正",""};String[] expect={"P14","P14","P14","P14","P14-16","错题订正",""};for(int i=0;i<input.length;i++){String h=PrintHeading.format(1,"","","数学","练习册","有理数",input[i]);if(!h.equals("1.  数学  练习册  有理数"+(expect[i].isEmpty()?"":"  "+expect[i])))throw new AssertionError(h);}System.out.println("Print headings OK");}}
