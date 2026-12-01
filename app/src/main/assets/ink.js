@@ -1,8 +1,8 @@
 // Pure RGBA kernels, shared by WebView and local regression tests.
 const Ink=(()=>{
-function red(im){const {width:w,height:h,data:a}=im,n=w*h,mask=new Uint8Array(n),seed=new Uint8Array(n);let total=0;
- for(let i=0;i<n;i++){let j=i*4,r=a[j],s=Math.min(r-a[j+1],r-a[j+2]);if(s>Math.max(11,r*.073))mask[i]=seed[i]=1;}
- for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){let i=y*w+x,j=i*4;if(!seed[i]&&a[j]-Math.max(a[j+1],a[j+2])>3&&(seed[i-1]||seed[i+1]||seed[i-w]||seed[i+w]))mask[i]=1;}
+function red(im,blue=false){const {width:w,height:h,data:a}=im,n=w*h,mask=new Uint8Array(n),seed=new Uint8Array(n);let total=0;
+ for(let i=0;i<n;i++){let j=i*4,r=a[j+(blue?2:0)],s=blue?Math.min(r-a[j],(r-a[j+1])*1.8):Math.min(r-a[j+1],r-a[j+2]);if(s>Math.max(11,r*.073))mask[i]=seed[i]=1;}
+ for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){let i=y*w+x,j=i*4;if(!seed[i]&&(blue?a[j+2]-Math.max(a[j],a[j+1]):a[j]-Math.max(a[j+1],a[j+2]))>3&&(seed[i-1]||seed[i+1]||seed[i-w]||seed[i+w]))mask[i]=1;}
  const dirs=[[1,0],[0,1],[1,1],[-1,1]];
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){let i=y*w+x;if(!mask[i])continue;let best=Infinity,L=-1,R=-1,weight=0;for(let [dx,dy] of dirs){let ends=[],ds=[];for(let sign of [-1,1]){for(let t=1;t<=12;t++){let xx=x+dx*t*sign,yy=y+dy*t*sign;if(xx<0||xx>=w||yy<0||yy>=h)break;let k=yy*w+xx;if(!mask[k]){ends.push(k*4);ds.push(t);break;}}}if(ends.length!==2)continue;let [l,r]=ends,dist=(ds[0]+ds[1])*Math.hypot(dx,dy),score=dist*4+Math.abs(a[l+1]-a[r+1]);if(score<best){best=score;L=l;R=r;weight=ds[0]/(ds[0]+ds[1]);}}
  if(L!==-1){for(let k=0;k<3;k++)a[i*4+k]=Math.round(a[L+k]*(1-weight)+a[R+k]*weight);total++;}}
