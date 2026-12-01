@@ -8,7 +8,7 @@ public class Book extends Activity {
  public class Bridge {
  @JavascriptInterface public String dictGet(String k){return prefs.getString("menu_"+k,"");}
  @JavascriptInterface public boolean dictSet(String k,String v){try{new JSONArray(v);return prefs.edit().putString("menu_"+k,v).commit();}catch(Exception e){return false;}}
- @JavascriptInterface public boolean patch9(String id,String json){try{String key="q"+UUID.fromString(id);JSONObject j=new JSONObject(prefs.getString(key,"")),patch=new JSONObject(json);for(String k:new String[]{"person","grade","subject","workbook","note","topic","qwcrop","awcrop"})if(patch.has(k))j.put(k,patch.get(k));return prefs.edit().putString(key,j.toString()).commit();}catch(Exception e){return false;}}
+ @JavascriptInterface public boolean patch9(String id,String json){try{String key="q"+UUID.fromString(id);JSONObject j=new JSONObject(prefs.getString(key,"")),patch=new JSONObject(json);for(String k:new String[]{"person","grade","subject","workbook","note","topic","qwcrop","awcrop","slots"})if(patch.has(k))j.put(k,patch.get(k));return prefs.edit().putString(key,j.toString()).commit();}catch(Exception e){return false;}}
  @JavascriptInterface public void preview9(String ids,boolean answers){DirectPdf.export(Book.this,null,ids,answers);}
  @JavascriptInterface public void vault9(String sel,String prefix){prefs.edit().putString("backupIds",sel).putString("backupPrefix",prefix).commit();vault(true);}
 

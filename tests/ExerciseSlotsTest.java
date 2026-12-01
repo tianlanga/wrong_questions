@@ -1,0 +1,2 @@
+package cn.local.notebook;
+class ExerciseSlotsTest{public static void main(String[] args){int[][] modes={{1,1,1},{2,2,2},{3,3,3,3},{2,3,1,3,2},{0,-1,4}};int[][] expected={{1,2,3},{1,1,2},{1,1,1,2},{1,1,2,3,3},{1,2,3}};for(int j=0;j<modes.length;j++){ExerciseSlots s=new ExerciseSlots();int pg=0,last=0;for(int i=0;i<modes[j].length;i++){s.take(modes[j][i]);if(s.newPage){pg++;last=0;}if(pg!=expected[j][i]||s.start!=last||s.end>6)throw new AssertionError();last=s.end;}}System.out.println("Single, half, third, mixed and legacy defaults OK");}}
