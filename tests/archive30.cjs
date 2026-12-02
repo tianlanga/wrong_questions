@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const el=(tag='',textContent='')=>({tag,textContent,children:[],append(...xs){this.children.push(...xs)},replaceChildren(){this.children=[]}});
+const elements={archive:{hidden:true},count:el(),order:el(),list:el(),pg:el()};
+const data={i:{kind:'image',text:'OCR should not display'},t:{kind:'text',text:'题干'.repeat(80)},o:{text:'legacy'}};
+const fetched=[];
+const env={elem:el,$:id=>elements[id],document:{createElement:el},store:{},Option:function(label,value){this.label=label;this.value=value},rebuildFilters(){},matching:()=>Object.keys(data),Native:{list:()=>JSON.stringify(data),archiveThumb30:id=>{fetched.push(id);return id==='i'?'YWJj':''}}};
+vm.createContext(env);vm.runInContext(fs.readFileSync('app/src/main/assets/archive.js','utf8'),env);
+assert.deepEqual(fetched,[]);elements.archive.hidden=false;env.refresh();
+const bodies=elements.list.children.map(item=>item.children[2]);
+assert.deepEqual(fetched,['i','o']);assert.equal(bodies[0].children[0].src,'data:image/jpeg;base64,YWJj');assert.equal(bodies[0].textContent,'');
+assert.equal(bodies[1].textContent,data.t.text);assert.equal(bodies[1].children.length,0);
+assert.equal(bodies[2].textContent,'题图缺失或无法读取');
+console.log('Archive list shows saved image or full text, handles missing images');

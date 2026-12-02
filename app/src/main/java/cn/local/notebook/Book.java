@@ -31,6 +31,16 @@ public class Book extends Activity {
  @JavascriptInterface public String save(String meta,String image,String answer){try{JSONObject j=new JSONObject(meta);String id=UUID.randomUUID().toString();if(!image.isEmpty())Files.write(new File(getFilesDir(),id+".jpg").toPath(),Base64.decode(image,0));if(!answer.isEmpty())Files.write(new File(getFilesDir(),id+".answer").toPath(),Base64.decode(answer,0));if(!prefs.edit().putString("q"+id,j.toString()).commit())throw new IOException();return id;}catch(Exception e){return "";}}
  @JavascriptInterface public String list(){JSONObject o=new JSONObject();try{for(String k:prefs.getAll().keySet())if(k.startsWith("q"))o.put(k.substring(1),new JSONObject(prefs.getString(k,"{}")));}catch(Exception ignored){}return o.toString();}
  @JavascriptInterface public String image(String id){try{return Base64.encodeToString(Files.readAllBytes(new File(getFilesDir(),UUID.fromString(id)+".jpg").toPath()),2);}catch(Exception e){return "";}}
+ @JavascriptInterface public String archiveThumb30(String id){
+  try{
+   File f=new File(getFilesDir(),UUID.fromString(id)+".jpg");
+   BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;
+   BitmapFactory.decodeFile(f.getPath(),o);int edge=Math.max(o.outWidth,o.outHeight);if(edge<=0)return "";
+   o.inSampleSize=1;while(edge/o.inSampleSize>1200)o.inSampleSize*=2;
+   o.inJustDecodeBounds=false;Bitmap b=BitmapFactory.decodeFile(f.getPath(),o);if(b==null)return "";
+   try{return jpg(b);}finally{b.recycle();}
+  }catch(Exception e){return "";}
+ }
  @JavascriptInterface public String answerPic(String id){try{return Base64.encodeToString(Files.readAllBytes(new File(getFilesDir(),UUID.fromString(id)+".answer").toPath()),2);}catch(Exception e){return "";}}
  @JavascriptInterface public String books(){return prefs.getString("books","[]");}
  @JavascriptInterface public void addBook(String n){try{JSONArray a=new JSONArray(books());for(int i=0;i<a.length();i++)if(n.equals(a.getString(i)))return;a.put(n);prefs.edit().putString("books",a.toString()).commit();}catch(Exception ignored){}}
