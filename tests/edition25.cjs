@@ -1,0 +1,17 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const Q=require('../app/src/main/assets/question-scan.js');
+const w=1280,h=1765;
+const main=[["1. 杭州",62,192,1200,216],["（1） -3",123,495,322,524],["（2） 4",690,495,1000,524],["3. 比较",80,796,675,825],["4. 有理数",92,1240,850,1270],["5. 写出",94,1310,840,1340]];
+const page=Q.layout(main,w,h);assert.equal(page.length,1);assert.deepEqual(page[0].items.map(x=>x.n),[1,3,4,5]);
+const [g]=Q.gaps(page,w,h);assert.equal(g.from,1);assert.equal(g.to,3);
+Q.recover(page[0],g,[["(2)",20,250],["2.",72,344]],2);
+assert.deepEqual(page[0].items.map(x=>x.n),[1,2,3,4,5]);assert.equal(page[0].items[1].y,372);
+const cols=Q.layout([["1. 甲",65,120,490],["2．乙",65,470,470],["3、丙",660,130,1200],["4. 丁",662,480,1200]],w,h);assert.equal(cols.length,2);assert.deepEqual(cols[1].items.map(x=>x.n),[3,4]);
+assert.equal(Q.label('3.14 大于'),null);assert.deepEqual(Q.label('２ 把下列'),{n:2,main:true});
+let fields={url:{value:'https://example.com/v1'},key:{value:'test'},model:{value:''},text:{value:''},modelPick25:{options:[],replaceChildren(...x){this.options=x},append(x){this.options.push(x)}}};
+let hint,called,saved;const env={val:id=>fields[id].value,$:id=>fields[id],fail:s=>hint=s,Native:{fetchModels25:(...a)=>called=a,saveGateway25:(...a)=>saved=a},elem:(_,t)=>({textContent:t}),confirm:()=>false};
+vm.createContext(env);vm.runInContext(fs.readFileSync('app/src/main/assets/gateway25.js','utf8'),env);
+vm.runInContext('Gateway.solve()',env);assert.match(hint,/尚未选择模型/);assert.doesNotMatch(hint,/填写 Base URL|填写 Key/);
+vm.runInContext('Gateway.fetchModels()',env);assert.deepEqual(called,['https://example.com/v1','test','1']);
+env.modelsDone25(JSON.stringify(['1','',['one','two']]));assert.deepEqual(fields.modelPick25.options.map(x=>x.value),['','one','two']);fields.modelPick25.value='two';vm.runInContext('Gateway.chooseModel();Gateway.solve()',env);assert.deepEqual(saved,['https://example.com/v1','two']);assert.match(hint,/题干为空/);
+console.log('Sample-layout gap recovery, two columns, model selection and precise prompts OK');
