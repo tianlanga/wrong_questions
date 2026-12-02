@@ -30,8 +30,13 @@ final class Gateway25 {
         String ua=options.optString("ua").trim();if(!ua.isEmpty()&&!ua.matches("[ -~]{1,512}"))throw new Problem("User-Agent 格式不正确。");
         HttpURLConnection c=(HttpURLConnection)(proxy==null?target.openConnection():target.openConnection(proxy));
         if(!ua.isEmpty())c.setRequestProperty("User-Agent",ua);
-        c.setInstanceFollowRedirects(false);c.setConnectTimeout(15000);c.setReadTimeout(90000);
+        c.setInstanceFollowRedirects(false);c.setConnectTimeout(15000);c.setReadTimeout(isModelList(suffix)?90000:waitMillis(options));
         if(!key.isEmpty())c.setRequestProperty("Authorization","Bearer "+key);c.setRequestProperty("Accept","application/json");return c;
+    }
+    private static boolean isModelList(String suffix){return "/models".equals(suffix);}
+    static int waitMillis(JSONObject options){
+        int minutes=options.optInt("waitMinutes",5);
+        return (minutes==3||minutes==5||minutes==10||minutes==15?minutes:5)*60000;
     }
     static String read(HttpURLConnection c,boolean models,boolean hasKey) throws Exception {
         int status=c.getResponseCode();
@@ -44,6 +49,7 @@ final class Gateway25 {
         if(status==407)throw new Problem("代理要求身份验证（HTTP 407），请使用无需认证的代理或切换代理方式。");
         if(status==429)throw new Problem("网关请求受限（HTTP 429），请稍后再试或检查额度。");
         if(status>=300&&status<400)throw new Problem("网关要求跳转。为保护 Key，请直接填写最终 Base URL。");
+        if(!models&&(status==504||status==524))throw new Problem("网关或代理先超时了（HTTP "+status+"）。请延长网关或代理的超时；只延长 App 等待时间不会生效。");
         if(status>=500)throw new Problem("网关服务暂时异常（HTTP "+status+"），请稍后重试。");
         if(status<200||status>=300)throw new Problem((models?"模型列表请求":"题干解析请求")+"被网关拒绝（HTTP "+status+"）。");
         try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
@@ -52,7 +58,7 @@ final class Gateway25 {
     }
     static String describe(Exception e,boolean models){
         if(e instanceof Problem)return e.getMessage();
-        if(e instanceof SocketTimeoutException)return "网关响应超时，请检查网络后重试。";
+        if(e instanceof SocketTimeoutException)return models?"拉取模型超时，请检查网络后重试。":"连接网关超时，请检查网络后重试。";
         if(e instanceof UnknownHostException)return "找不到网关主机，请检查 Base URL 的域名。";
         if(e instanceof javax.net.ssl.SSLException)return "网关 HTTPS 连接失败，请检查证书或网络。";
         if(e instanceof JSONException)return models?"网关没有返回兼容的模型列表，可手动填写模型名。":"网关没有返回兼容的解析内容，请检查模型是否支持文本对话。";
@@ -85,7 +91,12 @@ final class Gateway25 {
             if(responses)body.put("instructions",INSTRUCTIONS).put("input",image.isEmpty()?input:new JSONArray().put(new JSONObject().put("role","user").put("content",input)));
             else body.put("messages",new JSONArray().put(new JSONObject().put("role","system").put("content",INSTRUCTIONS)).put(new JSONObject().put("role","user").put("content",input)));
             try(OutputStream out=c.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}
-            String answer=decodeAnswer(read(c,false,!key.isEmpty()),responses);
+            String raw;
+            try{raw=read(c,false,!key.isEmpty());}
+            catch(SocketTimeoutException e){throw new Problem("等待网关数据超过 "+(c.getReadTimeout()/60000)+" 分钟。可在设置里延长等待时间；上游可能仍在处理，本次未自动重发。");}
+            catch(Problem e){throw e;}
+            catch(IOException e){throw new Problem("读取答案时连接中断。上游可能已经生成答案，但这次连接无法继续接收；请检查网络后手动重试。");}
+            String answer=decodeAnswer(raw,responses);
             if(answer.trim().isEmpty())throw new Problem("网关没有返回可写入的答案，请确认所选接口和模型是否匹配。");
             return answer;
         }finally{c.disconnect();}

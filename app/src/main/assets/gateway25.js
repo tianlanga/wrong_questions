@@ -1,6 +1,6 @@
 const Gateway=(()=>{
 let serial=0,pending=null,active=null;
-const config=()=>({url:val('url').trim(),model:val('model').trim(),autoV1:$('autoV127').checked,api:val('api27')||'chat',ua:val('ua27').trim(),proxy:val('proxy27')||'system',host:val('proxyHost27').trim(),port:val('proxyPort27').trim()});
+const config=()=>({url:val('url').trim(),model:val('model').trim(),autoV1:$('autoV127').checked,api:val('api27')||'chat',waitMinutes:Number(val('wait29'))||5,ua:val('ua27').trim(),proxy:val('proxy27')||'system',host:val('proxyHost27').trim(),port:val('proxyPort27').trim()});
 const key=()=>val('key').trim();
 const explicit=c=>['http','socks'].includes(c.proxy);
 function issue(c){
@@ -19,8 +19,9 @@ function clearModels(){pending=null;const s=$('modelPick25');s.replaceChildren(e
 function chooseModel(){const name=val('modelPick25');if(!name)return;$('model').value=name;save();fail('已选择模型：'+name);}
 function save(){Native.saveGateway27(JSON.stringify(config()));}
 function netChanged(){$('proxyAddr27').hidden=!explicit(config());clearModels();save();}
-function load(){if(typeof Native.gateway27!=='function')return;const c=JSON.parse(Native.gateway27());for(const [id,v] of [['url',c.url||''],['model',c.model||''],['api27',c.api||'chat'],['ua27',c.ua||''],['proxy27',c.proxy||'system'],['proxyHost27',c.host||''],['proxyPort27',c.port||'']])$(id).value=v;$('autoV127').checked=c.autoV1!==false;$('proxyAddr27').hidden=!explicit(config());}
+function load(){if(typeof Native.gateway27!=='function')return;const c=JSON.parse(Native.gateway27());for(const [id,v] of [['url',c.url||''],['model',c.model||''],['api27',c.api||'chat'],['wait29',String(c.waitMinutes||5)],['ua27',c.ua||''],['proxy27',c.proxy||'system'],['proxyHost27',c.host||''],['proxyPort27',c.port||'']])$(id).value=v;$('autoV127').checked=c.autoV1!==false;$('proxyAddr27').hidden=!explicit(config());}
 function solve(){
+ if(active&&ai===active.id)return fail('当前题目仍在等待 AI 答案，无需重复发送。');
  const opts=config(),error=issue(opts),mode=val('aiInput28')||'text';
  const sendImage=mode==='image'||mode==='both',text=mode==='image'?'':val('text').trim();
  if(error)return fail(error);
@@ -31,10 +32,11 @@ function solve(){
  if(!confirm('将向所配置的 AI 网关发送'+what+'。'+(sendImage?'只发送当前裁选并编辑后的题图，不发送整页原图。请确认不含不想上传的信息。':'')+'确认发送？'))return;
  let image='';
  if(sendImage){try{image=c.toDataURL('image/jpeg',.9);if(!image.startsWith('data:image/jpeg;base64,')||image.length>7500000)throw Error();}catch(e){return fail('无法生成题图或题图过大，请缩小选区后重试。');}}
- const id=String(++serial);ai=id;active={id,answer:val('answer')};
- Native.solve28(JSON.stringify(opts),key(),text,image,id);fail('正在用 '+opts.model+' 解析…');
+ const id=String(++serial);ai=id;active={id,answer:val('answer')};syncWait();
+ Native.solve28(JSON.stringify(opts),key(),text,image,id);fail('正在用 '+opts.model+' 解析，网络正常时请耐心等待。');
 }
-function take(id){if(!active||active.id!==id)return null;const r=active;active=null;if(ai!==id){fail('AI 已返回，但当前题目已切换或重置，未写入答案。');return null}return r;}
+function syncWait(){ $('solve29').textContent=active&&ai===active.id?'等待 AI 答案…':'用AI解析'; }
+function take(id){if(!active||active.id!==id)return null;const r=active;active=null;syncWait();if(ai!==id){fail('AI 已返回，但当前题目已切换或重置，未写入答案。');return null}return r;}
 function answerDone(raw){
  const [id,text]=JSON.parse(raw),r=take(id);if(!r)return;
  if(typeof text!=='string'||!text.trim())return fail('模型没有返回可写入的答案。');
@@ -43,7 +45,7 @@ function answerDone(raw){
  fail('AI 解析已填入「答案和解析」，请核对后保存。');
 }
 function solveError(raw){const [id,message]=JSON.parse(raw);if(take(id))fail(message);}
-return {load,save,netChanged,fetchModels,modelsDone,clearModels,chooseModel,solve,answerDone,solveError};})();
+return {load,save,netChanged,syncWait,fetchModels,modelsDone,clearModels,chooseModel,solve,answerDone,solveError};})();
 function modelsDone25(raw){Gateway.modelsDone(raw)}
 function solveError25(raw){Gateway.solveError(raw)}
 Gateway.load();

@@ -36,6 +36,9 @@ public class Gateway27Test {
    o.put("url","http://localhost").put("autoV1",true).put("proxy","http").put("host","127.0.0.1").put("port",String.valueOf(server.getAddress().getPort()));check(Gateway25.models(o,"").getString(0).equals("test"));
    check(Gateway25.decodeAnswer("data: {\"choices\":[{\"delta\":{\"content\":\"答案\"}}]}\n\ndata: {\"choices\":[{\"delta\":{\"content\":\"：2\"}}]}\n\ndata: [DONE]\n",false).equals("答案：2"));
    check(Gateway25.decodeAnswer("event: response.output_text.delta\ndata: {\"type\":\"response.output_text.delta\",\"delta\":\"答案：2\"}\n\n",true).equals("答案：2"));
+   check(Gateway25.waitMillis(new JSONObject())==300000);
+   check(Gateway25.waitMillis(new JSONObject().put("waitMinutes",10))==600000);
+   check(Gateway25.waitMillis(new JSONObject().put("waitMinutes",99))==300000);
    System.out.println("Gateway Java loopback and SSE decoding passed");
   }finally{server.stop(0);}
  }
