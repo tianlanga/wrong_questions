@@ -14,4 +14,7 @@ vm.createContext(env);vm.runInContext(fs.readFileSync('app/src/main/assets/gatew
 vm.runInContext('Gateway.solve()',env);assert.match(hint,/尚未选择模型/);assert.doesNotMatch(hint,/填写 Base URL|填写 Key/);
 vm.runInContext('Gateway.fetchModels()',env);assert.deepEqual(called,['https://example.com/v1','test','1']);
 env.modelsDone25(JSON.stringify(['1','',['one','two']]));assert.deepEqual(fields.modelPick25.options.map(x=>x.value),['','one','two']);fields.modelPick25.value='two';vm.runInContext('Gateway.chooseModel();Gateway.solve()',env);assert.deepEqual(saved,['https://example.com/v1','two']);assert.match(hint,/题干为空/);
-console.log('Sample-layout gap recovery, two columns, model selection and precise prompts OK');
+fields.key.value='';vm.runInContext('Gateway.fetchModels()',env);assert.deepEqual(called,['https://example.com/v1','','2']);
+env.modelsDone25(JSON.stringify(['2','',['public-model']]));assert.deepEqual(fields.modelPick25.options.map(x=>x.value),['','public-model']);
+vm.runInContext('Gateway.solve()',env);assert.match(hint,/填写 Key/);
+console.log('Sample-layout gap recovery, model selection, anonymous model list and precise prompts OK');
