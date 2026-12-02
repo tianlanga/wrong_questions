@@ -1,5 +1,5 @@
 const Gateway=(()=>{
-let serial=0,pending=null,active=null;
+let serial=0,pending=null,active=null,modelMetadata=new Map();
 const config=()=>({url:val('url').trim(),model:val('model').trim(),autoV1:$('autoV127').checked,api:val('api27')||'chat',waitMinutes:Number(val('wait29'))||5,ua:val('ua27').trim(),proxy:val('proxy27')||'system',host:val('proxyHost27').trim(),port:val('proxyPort27').trim()});
 const key=()=>val('key').trim();
 const explicit=c=>['http','socks'].includes(c.proxy);
@@ -14,9 +14,14 @@ function issue(c){
 }
 const modelRoute=c=>JSON.stringify([c.url,c.autoV1,c.ua,c.proxy,c.host,c.port,key()]);
 function fetchModels(){const c=config(),error=issue(c);if(error)return fail(error);const id=String(++serial);pending={id,route:modelRoute(c)};fail('正在从网关拉取模型列表…');Native.fetchModels27(JSON.stringify(c),key(),id);}
-function modelsDone(raw){const [id,err,models]=JSON.parse(raw),c=config();if(!pending||id!==pending.id)return;const p=pending;pending=null;if(modelRoute(c)!==p.route)return;if(err)return fail(err);const picker=$('modelPick25');picker.replaceChildren(elem('option','选择模型…'));picker.options[0].value='';for(const name of models){const option=elem('option',name);option.value=name;picker.append(option)}picker.value=models.includes(c.model)?c.model:'';fail('已更新 '+models.length+' 个模型，请在下拉框选择。');}
-function clearModels(){pending=null;const s=$('modelPick25');s.replaceChildren(elem('option','请先拉取模型'));s.options[0].value='';}
-function chooseModel(){const name=val('modelPick25');if(!name)return;$('model').value=name;save();fail('已选择模型：'+name);}
+function metadataLabel(m){
+ const ratio=m.ratio==null?'倍率未提供':('倍率 '+m.ratio+'×');
+ return ratio+' · '+(m.types?.length?m.types.join(' / '):'支持类型未提供');
+}
+function modelChanged(){const id=val('model').trim();$('modelPick25').value=modelMetadata.has(id)?id:'';const m=modelMetadata.get(id);$('modelInfo32').textContent=m?metadataLabel(m):'';save();}
+function modelsDone(raw){const [id,err,models]=JSON.parse(raw),c=config();if(!pending||id!==pending.id)return;const p=pending;pending=null;if(modelRoute(c)!==p.route)return;if(err)return fail(err);const picker=$('modelPick25');picker.replaceChildren(elem('option','选择模型…'));picker.options[0].value='';modelMetadata.clear();for(const item of models){const m=typeof item==='string'?{id:item}:item;modelMetadata.set(m.id,m);const option=elem('option',m.id+' · '+metadataLabel(m));option.value=m.id;picker.append(option)}picker.value=modelMetadata.has(c.model)?c.model:'';const m=modelMetadata.get(c.model);$('modelInfo32').textContent=m?metadataLabel(m):'';fail('已更新 '+models.length+' 个模型，请在下拉框选择。');}
+function clearModels(){pending=null;modelMetadata.clear();$('modelInfo32').textContent='';const s=$('modelPick25');s.replaceChildren(elem('option','请先拉取模型'));s.options[0].value='';}
+function chooseModel(){const name=val('modelPick25');if(!name)return;$('model').value=name;modelChanged();fail('已选择模型：'+name);}
 function save(){Native.saveGateway27(JSON.stringify(config()));}
 function netChanged(){$('proxyAddr27').hidden=!explicit(config());clearModels();save();}
 function load(){if(typeof Native.gateway27!=='function')return;const c=JSON.parse(Native.gateway27());for(const [id,v] of [['url',c.url||''],['model',c.model||''],['api27',c.api||'chat'],['wait29',String(c.waitMinutes||5)],['ua27',c.ua||''],['proxy27',c.proxy||'system'],['proxyHost27',c.host||''],['proxyPort27',c.port||'']])$(id).value=v;$('autoV127').checked=c.autoV1!==false;$('proxyAddr27').hidden=!explicit(config());}
@@ -46,7 +51,7 @@ function answerDone(raw){
 }
 function solveError(raw){const [id,message]=JSON.parse(raw);if(take(id))fail(message);}
 function connection(){const options=config();return {options,key:key(),error:issue(options)||(!options.model?'请在「设置 → 自定义 AI 网关」选择支持图片的模型。':'')}}
-return {connection,load,save,netChanged,syncWait,fetchModels,modelsDone,clearModels,chooseModel,solve,answerDone,solveError};})();
+return {connection,modelChanged,load,save,netChanged,syncWait,fetchModels,modelsDone,clearModels,chooseModel,solve,answerDone,solveError};})();
 function modelsDone25(raw){Gateway.modelsDone(raw)}
 function solveError25(raw){Gateway.solveError(raw)}
 Gateway.load();
