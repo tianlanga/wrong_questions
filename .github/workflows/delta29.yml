@@ -1,0 +1,17 @@
+name: Restore delta 0.29
+on: workflow_dispatch
+permissions:
+  actions: read
+  contents: read
+jobs:
+  delta:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python tests/delta29.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shiti-0.29-delta
+          path: shiti-0.29-delta.zip
