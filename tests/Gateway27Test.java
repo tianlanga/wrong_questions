@@ -1,0 +1,40 @@
+package cn.local.notebook;
+import com.sun.net.httpserver.HttpServer;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import org.json.JSONObject;
+public class Gateway27Test {
+ static void check(boolean b){if(!b)throw new AssertionError();}
+ public static void main(String[] argv)throws Exception{
+  HttpServer server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+  server.createContext("/",e->{int code=200;String result;
+   try{
+    boolean auth="Bearer demo".equals(e.getRequestHeaders().getFirst("Authorization"));
+    check("Shiti-Test".equals(e.getRequestHeaders().getFirst("User-Agent")));
+    String path=e.getRequestURI().getPath();
+    switch(path){
+     case "/v1/models":check(!auth&&e.getRequestHeaders().getFirst("Authorization")==null);result="{\"data\":[{\"id\":\"test\"}]}";break;
+     case "/v1/chat/completions":case "/custom/chat/completions":
+      check(e.getRequestHeaders().getFirst("Authorization")==null);check(new JSONObject(new String(e.getRequestBody().readAllBytes(),StandardCharsets.UTF_8)).getJSONArray("messages").getJSONObject(1).getString("content").equals("1+1"));
+      result="{\"choices\":[{\"message\":{\"content\":\"答案：2\"}}]}";break;
+     case "/v1/responses":check(auth);check(new JSONObject(new String(e.getRequestBody().readAllBytes(),StandardCharsets.UTF_8)).getString("input").equals("1+1"));
+      result="{\"output\":[{\"type\":\"reasoning\"},{\"type\":\"message\",\"content\":[{\"type\":\"output_text\",\"text\":\"答案：2\"},{\"type\":\"output_text\",\"text\":\"分步解析\"}]}]}";break;
+     case "/protected/v1/responses":code=401;result="{}";break;
+     default:throw new AssertionError(path);
+    }
+   }catch(Throwable err){err.printStackTrace();code=500;result="{}";}
+   byte[] b=result.getBytes(StandardCharsets.UTF_8);e.sendResponseHeaders(code,b.length);try(var out=e.getResponseBody()){out.write(b);}
+  });server.start();
+  try{
+   String root="http://127.0.0.1:"+server.getAddress().getPort();
+   JSONObject o=new JSONObject().put("url",root).put("model","test").put("ua","Shiti-Test").put("proxy","direct");
+   check(Gateway25.models(o,"").getString(0).equals("test"));
+   check(Gateway25.solve(o,"","1+1").equals("答案：2"));
+   o.put("url",root+"/v1/").put("api","responses");check(Gateway25.solve(o,"demo","1+1").equals("答案：2\n分步解析"));
+   o.put("url",root+"/protected");try{Gateway25.solve(o,"","1+1");throw new AssertionError();}catch(Gateway25.Problem p){check(p.getMessage().contains("拒绝匿名解析题干"));}
+   o.put("url",root+"/custom").put("autoV1",false).put("api","chat");check(Gateway25.solve(o,"","1+1").equals("答案：2"));
+   o.put("url","http://localhost").put("autoV1",true).put("proxy","http").put("host","127.0.0.1").put("port",String.valueOf(server.getAddress().getPort()));check(Gateway25.models(o,"").getString(0).equals("test"));
+   System.out.println("Gateway Java loopback: anonymous mode, both formats, base URL, User-Agent, HTTP proxy and 401 passed");
+  }finally{server.stop(0);}
+ }
+}
