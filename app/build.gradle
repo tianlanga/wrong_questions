@@ -1,4 +1,4 @@
 plugins { id 'com.android.application' version '8.7.3' }
-android { namespace 'cn.local.notebook'; compileSdk 35; defaultConfig { applicationId 'cn.local.notebook.edition27'; minSdk 28; targetSdk 34; versionCode 27; versionName '0.27' } }
+android { namespace 'cn.local.notebook'; compileSdk 35; defaultConfig { applicationId 'cn.local.notebook.edition28'; minSdk 28; targetSdk 34; versionCode 28; versionName '0.28' } }
 dependencies { implementation 'com.google.mlkit:text-recognition-chinese:16.0.1'; implementation 'androidx.core:core:1.13.1' }
 dependencies { implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.20.0'; implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22') }

@@ -33,7 +33,7 @@ final class Gateway25 {
         c.setInstanceFollowRedirects(false);c.setConnectTimeout(15000);c.setReadTimeout(90000);
         if(!key.isEmpty())c.setRequestProperty("Authorization","Bearer "+key);c.setRequestProperty("Accept","application/json");return c;
     }
-    static JSONObject read(HttpURLConnection c,boolean models,boolean hasKey) throws Exception {
+    static String read(HttpURLConnection c,boolean models,boolean hasKey) throws Exception {
         int status=c.getResponseCode();
         if(status==401||status==403){
             if(!hasKey)throw new Problem("网关拒绝匿名"+(models?"读取模型列表":"解析题干")+"（HTTP "+status+"）。请检查网关是否允许匿名访问，或填写 Key 后重试。");
@@ -47,7 +47,7 @@ final class Gateway25 {
         if(status>=500)throw new Problem("网关服务暂时异常（HTTP "+status+"），请稍后重试。");
         if(status<200||status>=300)throw new Problem((models?"模型列表请求":"题干解析请求")+"被网关拒绝（HTTP "+status+"）。");
         try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
-            byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1){if(out.size()+n>4000000)throw new Problem("网关返回内容过大，请检查接口。");out.write(b,0,n);}return new JSONObject(out.toString("UTF-8"));
+            byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1){if(out.size()+n>4000000)throw new Problem("网关返回内容过大，请检查接口。");out.write(b,0,n);}return out.toString("UTF-8");
         }
     }
     static String describe(Exception e,boolean models){
@@ -60,24 +60,61 @@ final class Gateway25 {
     }
     static JSONArray models(JSONObject options,String key) throws Exception {
         HttpURLConnection c=connect(options,"/models",key);
-        try{JSONArray data=read(c,true,!key.isEmpty()).getJSONArray("data");Set<String> ids=new TreeSet<>();for(int i=0;i<data.length();i++){JSONObject item=data.optJSONObject(i);if(item==null)continue;String id=item.optString("id").trim();if(!id.isEmpty())ids.add(id);}if(ids.isEmpty())throw new Problem("网关没有返回可选模型，请检查 Key 的模型权限，或手动填写模型名。");return new JSONArray(ids);}finally{c.disconnect();}
+        try{JSONArray data=new JSONObject(read(c,true,!key.isEmpty())).getJSONArray("data");Set<String> ids=new TreeSet<>();for(int i=0;i<data.length();i++){JSONObject item=data.optJSONObject(i);if(item==null)continue;String id=item.optString("id").trim();if(!id.isEmpty())ids.add(id);}if(ids.isEmpty())throw new Problem("网关没有返回可选模型，请检查 Key 的模型权限，或手动填写模型名。");return new JSONArray(ids);}finally{c.disconnect();}
     }
     static final String INSTRUCTIONS="为初中生给出答案和分步解析。纯文本排版。若缺少题图或疑似错字请明确说明，不要猜。";
     static String solve(JSONObject options,String key,String text) throws Exception {
+        return solve(options,key,text,"");
+    }
+    static String solve(JSONObject options,String key,String text,String image) throws Exception {
+        if(text.trim().isEmpty()&&image.isEmpty())throw new Problem("没有可发送的题干或题图。");
+        if(!image.isEmpty()&&(!image.startsWith("data:image/jpeg;base64,")||image.length()>7500000))throw new Problem("题图格式不正确或文件过大。");
         boolean responses="responses".equals(options.optString("api"));
         HttpURLConnection c=connect(options,responses?"/responses":"/chat/completions",key);
         try{
             c.setRequestMethod("POST");c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");
             JSONObject body=new JSONObject().put("model",options.getString("model")).put("stream",false);
-            if(responses)body.put("instructions",INSTRUCTIONS).put("input",text);
-            else body.put("messages",new JSONArray().put(new JSONObject().put("role","system").put("content",INSTRUCTIONS)).put(new JSONObject().put("role","user").put("content",text)));
+            Object input=text;
+            if(!image.isEmpty()){
+                JSONArray parts=new JSONArray();
+                if(!text.isEmpty())parts.put(new JSONObject().put("type",responses?"input_text":"text").put("text",text));
+                if(responses)parts.put(new JSONObject().put("type","input_image").put("image_url",image));
+                else parts.put(new JSONObject().put("type","image_url").put("image_url",new JSONObject().put("url",image)));
+                input=parts;
+            }
+            if(responses)body.put("instructions",INSTRUCTIONS).put("input",image.isEmpty()?input:new JSONArray().put(new JSONObject().put("role","user").put("content",input)));
+            else body.put("messages",new JSONArray().put(new JSONObject().put("role","system").put("content",INSTRUCTIONS)).put(new JSONObject().put("role","user").put("content",input)));
             try(OutputStream out=c.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}
-            JSONObject result=read(c,false,!key.isEmpty());
-            if(result.optJSONObject("error")!=null)throw new Problem("网关返回了解析错误，请检查模型是否支持所选接口。");
-            String answer=extract(result,responses);
+            String answer=decodeAnswer(read(c,false,!key.isEmpty()),responses);
             if(answer.trim().isEmpty())throw new Problem("网关没有返回可写入的答案，请确认所选接口和模型是否匹配。");
             return answer;
         }finally{c.disconnect();}
+    }
+    static String decodeAnswer(String body,boolean responses) throws Exception {
+        if(body.trim().startsWith("{")){
+            JSONObject result=new JSONObject(body);
+            if(result.optJSONObject("error")!=null)throw new Problem("网关返回了解析错误，请检查模型是否支持所选接口和发送内容。");
+            return extract(result,responses);
+        }
+        // Some compatible gateways send SSE even when stream=false.
+        StringBuilder delta=new StringBuilder();String finalText="";boolean seen=false;
+        for(String line:body.split("\\r?\\n")){
+            if(!line.startsWith("data:"))continue;
+            String data=line.substring(5).trim();if(data.isEmpty()||"[DONE]".equals(data))continue;
+            JSONObject event=new JSONObject(data);seen=true;
+            String type=event.optString("type");
+            if(event.optJSONObject("error")!=null||"error".equals(type)||"response.failed".equals(type))throw new Problem("网关流式响应返回错误，请检查模型或发送内容。");
+            if(responses){
+                if("response.output_text.delta".equals(type))delta.append(event.optString("delta",""));
+                if("response.completed".equals(type)&&event.optJSONObject("response")!=null)finalText=extract(event.getJSONObject("response"),true);
+            }else{
+                JSONArray choices=event.optJSONArray("choices");JSONObject choice=choices==null?null:choices.optJSONObject(0);
+                if(choice!=null){JSONObject d=choice.optJSONObject("delta");if(d!=null&&d.opt("content") instanceof String)delta.append(d.optString("content"));}
+                String text=extract(event,false);if(!text.trim().isEmpty())finalText=text;
+            }
+        }
+        if(!seen)throw new Problem("网关未返回可读的 JSON 或事件流。请核对所选解析接口。");
+        return finalText.trim().isEmpty()?delta.toString():finalText;
     }
     static String extract(JSONObject result,boolean responses) throws JSONException {
         StringBuilder text=new StringBuilder();

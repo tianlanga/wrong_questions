@@ -20,9 +20,28 @@ function chooseModel(){const name=val('modelPick25');if(!name)return;$('model').
 function save(){Native.saveGateway27(JSON.stringify(config()));}
 function netChanged(){$('proxyAddr27').hidden=!explicit(config());clearModels();save();}
 function load(){if(typeof Native.gateway27!=='function')return;const c=JSON.parse(Native.gateway27());for(const [id,v] of [['url',c.url||''],['model',c.model||''],['api27',c.api||'chat'],['ua27',c.ua||''],['proxy27',c.proxy||'system'],['proxyHost27',c.host||''],['proxyPort27',c.port||'']])$(id).value=v;$('autoV127').checked=c.autoV1!==false;$('proxyAddr27').hidden=!explicit(config());}
-function solve(){const c=config(),error=issue(c),text=val('text').trim();if(error)return fail(error);if(!c.model)return fail('尚未选择模型：请在设置里拉取并选择模型，或手动填写模型名。');if(!text)return fail('当前题干为空：请先识别题图或手动填写题干。');if(confirm('只发送题干文字，不发送照片。确认发送？')){const id=String(++serial);ai=id;active={id,text,answer:val('answer')};Native.solve27(JSON.stringify(c),key(),text,id);fail('正在用 '+c.model+' 解析题干…');}}
-function take(id){if(!active||active.id!==id)return null;const r=active;active=null;return ai===id&&r.text===val('text').trim()?r:null;}
-function answerDone(raw){const [id,text]=JSON.parse(raw),r=take(id);if(!r)return;if(typeof text!=='string'||!text.trim())return fail('模型没有返回可写入的答案。');if(val('answer')!==r.answer&&!confirm('等待期间已修改答案框，是否用 AI 返回内容替换？'))return fail('已保留你修改的答案。');$('answer').value=text;fail('AI 解析已填入「答案和解析」，请核对后保存。');}
+function solve(){
+ const opts=config(),error=issue(opts),mode=val('aiInput28')||'text';
+ const sendImage=mode==='image'||mode==='both',text=mode==='image'?'':val('text').trim();
+ if(error)return fail(error);
+ if(!opts.model)return fail('尚未选择模型：请在设置里拉取并选择模型，或手动填写模型名。');
+ if(mode!=='image'&&!text)return fail('当前题干为空：请先识别或填写题干，也可选择「仅当前题图」。');
+ if(sendImage&&(!rect||blank||!c.width||!c.height||(rect[2]>=p.width&&rect[3]>=p.height)))return fail('请先框选一道题，不能发送整页照片。');
+ const what=sendImage?(text?'当前题图和题干文字':'当前题图（不附带题干文字）'):'题干文字（不发送照片）';
+ if(!confirm('将向所配置的 AI 网关发送'+what+'。'+(sendImage?'只发送当前裁选并编辑后的题图，不发送整页原图。请确认不含不想上传的信息。':'')+'确认发送？'))return;
+ let image='';
+ if(sendImage){try{image=c.toDataURL('image/jpeg',.9);if(!image.startsWith('data:image/jpeg;base64,')||image.length>7500000)throw Error();}catch(e){return fail('无法生成题图或题图过大，请缩小选区后重试。');}}
+ const id=String(++serial);ai=id;active={id,answer:val('answer')};
+ Native.solve28(JSON.stringify(opts),key(),text,image,id);fail('正在用 '+opts.model+' 解析…');
+}
+function take(id){if(!active||active.id!==id)return null;const r=active;active=null;if(ai!==id){fail('AI 已返回，但当前题目已切换或重置，未写入答案。');return null}return r;}
+function answerDone(raw){
+ const [id,text]=JSON.parse(raw),r=take(id);if(!r)return;
+ if(typeof text!=='string'||!text.trim())return fail('模型没有返回可写入的答案。');
+ const field=$('answer');if(field.value!==r.answer&&!confirm('等待期间已修改答案框，是否用 AI 返回内容替换？'))return fail('已保留你修改的答案。');
+ field.value=text;if(typeof field.scrollIntoView==='function')field.scrollIntoView({block:'nearest'});
+ fail('AI 解析已填入「答案和解析」，请核对后保存。');
+}
 function solveError(raw){const [id,message]=JSON.parse(raw);if(take(id))fail(message);}
 return {load,save,netChanged,fetchModels,modelsDone,clearModels,chooseModel,solve,answerDone,solveError};})();
 function modelsDone25(raw){Gateway.modelsDone(raw)}

@@ -39,6 +39,6 @@ public class Book extends Activity {
  @JavascriptInterface public String gateway27(){return prefs.getString("gatewaySettings27","{}");}
  @JavascriptInterface public void saveGateway27(String options){prefs.edit().putString("gatewaySettings27",options).apply();}
  @JavascriptInterface public void fetchModels27(String options,String secret,String req){new Thread(()->{try{emit("modelsDone25",new JSONArray().put(req).put("").put(Gateway25.models(new JSONObject(options),secret)));}catch(Exception e){emit("modelsDone25",new JSONArray().put(req).put(Gateway25.describe(e,true)).put(new JSONArray()));}}).start();}
- @JavascriptInterface public void solve27(String options,String secret,String text,String req){new Thread(()->{try{emit("answerDone",new JSONArray().put(req).put(Gateway25.solve(new JSONObject(options),secret,text)));}catch(Exception e){emit("solveError25",new JSONArray().put(req).put(Gateway25.describe(e,false)));}}).start();}
+ @JavascriptInterface public void solve28(String options,String secret,String text,String image,String req){new Thread(()->{try{emit("answerDone",new JSONArray().put(req).put(Gateway25.solve(new JSONObject(options),secret,text,image)));}catch(Exception e){emit("solveError25",new JSONArray().put(req).put(Gateway25.describe(e,false)));}}).start();}
  }
 }
