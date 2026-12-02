@@ -22,7 +22,7 @@ jobs:
             name=${pair%:*}; curl --retry 3 -fsSL "$base/$name" -o "$name"; test "$(stat -c %s "$name")" = "${pair#*:}"
           done
           python -c 'import json; assert json.load(open("tokenizer.json"))["model"]["vocab"]'
-      - run: node tests/ink.cjs && node tests/formula18.cjs && node tests/formula19.cjs && node tests/import20.cjs && node tests/formula21.cjs
+      - run: node tests/ink.cjs && node tests/formula18.cjs && node tests/formula19.cjs && node tests/import20.cjs && node tests/formula21.cjs && node tests/formula22.cjs
       - run: gradle :app:assembleDebug --stacktrace
       - uses: actions/upload-artifact@v4
         with:
