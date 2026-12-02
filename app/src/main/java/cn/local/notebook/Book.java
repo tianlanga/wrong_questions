@@ -10,7 +10,7 @@ public class Book extends Activity {
  @JavascriptInterface public void saveImport20(boolean red,boolean white){prefs.edit().putBoolean("autoRed20",red).putBoolean("autoWhite20",white).commit();}
 
  private final java.util.concurrent.atomic.AtomicBoolean mathBusy=new java.util.concurrent.atomic.AtomicBoolean();
- @JavascriptInterface public void formula17(String data,String id){if(!mathBusy.compareAndSet(false,true)){error("上一条公式仍在识别，稍后请重新框选。");return;}new Thread(()->{try{emit("done17",new JSONArray().put(id).put(Formula17.read(Book.this,data)));}catch(Exception|OutOfMemoryError e){error("公式未识别成功，请检查是否只包含一行印刷算式，或改用题图保存。");}finally{mathBusy.set(false);}}).start();}
+ @JavascriptInterface public void formula17(String data,String id){if(!mathBusy.compareAndSet(false,true)){error("上一条公式仍在识别，稍后请重新框选。");return;}new Thread(()->{try{emit("done17",new JSONArray().put(id).put(FormulaLocal.read(Book.this,data)));}catch(Exception|OutOfMemoryError e){error("公式未识别成功，请检查是否只包含一行印刷算式，或改用题图保存。");}finally{mathBusy.set(false);}}).start();}
 
  @JavascriptInterface public String dictGet(String k){return prefs.getString("menu_"+k,"");}
  @JavascriptInterface public boolean dictSet(String k,String v){try{new JSONArray(v);return prefs.edit().putString("menu_"+k,v).commit();}catch(Exception e){return false;}}

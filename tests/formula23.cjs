@@ -1,0 +1,14 @@
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
+const R=require('../app/src/main/assets/readable18.js');
+const $=()=>({});
+const env={$,document:{createElement:()=>({})},select(){},ReadableFormula:R};
+vm.createContext(env);vm.runInContext(fs.readFileSync('app/src/main/assets/formula17.js','utf8'),env);
+const r=String.raw`( 3 ) \frac { 1 } { 2 } \; \div \big ( - \bf \frac { 1 } { 4 } \big ) ;`;
+assert.deepEqual(R.convert(env.cleanFormula(r)),{plain:true,value:'1/2÷(-1/4)'});
+assert.equal(env.cleanFormula('( 3 ) \\times 2 ;'),'( 3 ) \\times 2');
+assert.equal(R.convert(env.cleanFormula(String.raw`( + \frac { 2 } { 3 } ) \times ( - \frac { 6 } { 5 } )`)).value,'(+2/3)×(-6/5)');
+let committed=[],red=0,white=0;
+const imp={$:()=>({checked:true}),ctx:t=>({getImageData:()=>({}),putImageData:()=>committed.push(t)}),Native:{},Ink:{red(){red++}},Tune:{paper(){white++}}};
+vm.createContext(imp);vm.runInContext(fs.readFileSync('app/src/main/assets/import20.js','utf8'),imp);
+const crop={width:10,height:10};imp.processImport20(crop,false);assert.deepEqual([red,white,committed.length],[1,0,1]);
+console.log('MFR formatting, label cleanup, and no-white import regression OK');
