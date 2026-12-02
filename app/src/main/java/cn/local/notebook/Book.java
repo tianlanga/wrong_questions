@@ -6,6 +6,8 @@ public class Book extends Activity {
  protected void onSaveInstanceState(Bundle s){super.onSaveInstanceState(s);if(camera!=null)s.putString("uri",camera.toString());}protected void onDestroy(){reader.close();super.onDestroy();}
  protected void onActivityResult(int r,int c,Intent data){super.onActivityResult(r,c,data);if(c!=RESULT_OK)return;if(r==8&&data!=null&&data.getData()!=null){DirectPdf.export(this,data.getData(),prefs.getString("pendingPdf","[]"),prefs.getBoolean("pendingAns",false));return;}if((r==6||r==7)&&data!=null&&data.getData()!=null){Vault.transfer(this,data.getData(),r==6);return;}Uri u=r==1?camera:data==null?null:data.getData();if(u==null)return;new Thread(()->{try{Bitmap b=ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContentResolver(),u),(d,i,src)->{int x=i.getSize().getWidth(),y=i.getSize().getHeight();float f=Math.min(1f,2400f/Math.max(x,y));d.setTargetSize(Math.max(1,(int)(x*f)),Math.max(1,(int)(y*f)));d.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);});emit("loadPhoto",jpg(b));if(r==1)new File(getCacheDir(),"camera/page.jpg").delete();}catch(Exception e){error("照片读取失败");}}).start();}
  public class Bridge {
+ @JavascriptInterface public int getMaxZoom24(){return prefs.getInt("maxZoom24",10);}
+ @JavascriptInterface public void saveMaxZoom24(int value){if(value>=1&&value<=30)prefs.edit().putInt("maxZoom24",value).apply();}
  @JavascriptInterface public String importSettings20(){return "{\"red\":"+prefs.getBoolean("autoRed20",true)+",\"white\":"+prefs.getBoolean("autoWhite20",true)+"}";}
  @JavascriptInterface public void saveImport20(boolean red,boolean white){prefs.edit().putBoolean("autoRed20",red).putBoolean("autoWhite20",white).commit();}
 
