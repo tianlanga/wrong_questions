@@ -45,7 +45,8 @@ function answerDone(raw){
  fail('AI 解析已填入「答案和解析」，请核对后保存。');
 }
 function solveError(raw){const [id,message]=JSON.parse(raw);if(take(id))fail(message);}
-return {load,save,netChanged,syncWait,fetchModels,modelsDone,clearModels,chooseModel,solve,answerDone,solveError};})();
+function connection(){const options=config();return {options,key:key(),error:issue(options)||(!options.model?'请在「设置 → 自定义 AI 网关」选择支持图片的模型。':'')}}
+return {connection,load,save,netChanged,syncWait,fetchModels,modelsDone,clearModels,chooseModel,solve,answerDone,solveError};})();
 function modelsDone25(raw){Gateway.modelsDone(raw)}
 function solveError25(raw){Gateway.solveError(raw)}
 Gateway.load();

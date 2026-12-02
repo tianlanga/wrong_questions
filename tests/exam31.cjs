@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+let calls=[],accept=false,error='';
+const els={};const $=id=>els[id]??={value:'',hidden:false,scrollIntoView(){}};
+const env={$,orig:{width:100,height:200,toDataURL:()=> 'data:image/jpeg;base64,YWJj'},gen:1,val:id=>$(id).value,confirm:()=>accept,fail:s=>error=s,Native:{gradeExam31:(...args)=>calls.push(args)},Gateway:{connection:()=>({options:{model:'vision'},key:'',error:''})}};
+vm.createContext(env);vm.runInContext(fs.readFileSync('app/src/main/assets/exam31.js','utf8'),env);const run=s=>vm.runInContext(s,env);
+run('Exam.open();Exam.start()');assert.equal(calls.length,0);
+accept=true;$('examRubric').value='第1题 B';run('Exam.start();Exam.start()');assert.equal(calls.length,1);assert.deepEqual(calls[0].slice(1),['','第1题 B','data:image/jpeg;base64,YWJj','1']);assert.equal($('examStart').disabled,true);
+env.examDone31(JSON.stringify(['1','','1. 正确']));assert.equal($('examResult').value,'1. 正确');assert.equal($('examStart').disabled,false);
+run('Exam.start();gen++;Exam.reset()');env.examDone31(JSON.stringify(['2','','旧页结果']));assert.equal($('examResult').value,'');
+run('Exam.open();Exam.start()');env.examDone31(JSON.stringify(['3','失败','']));assert.equal(error,'失败');assert.equal($('examStart').disabled,false);
+console.log('Exam: consent, reference answers, result, stale page, and failure passed');
