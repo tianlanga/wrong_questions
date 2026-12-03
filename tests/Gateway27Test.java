@@ -44,6 +44,9 @@ public class Gateway27Test {
    JSONObject pricingOnly=Gateway25.modelMetadata(new JSONObject("{\"pricing\":{\"input\":1}}"),"other");check(!pricingOnly.has("ratio")&&pricingOnly.getJSONArray("types").length()==0);
    JSONObject nested=Gateway25.modelMetadata(new JSONObject("{\"metadata\":{\"rate\":\"0.25×\",\"supports_vision\":1,\"capabilities\":{\"reasoning\":true,\"audio\":false}}}"),"nested");
    check(nested.getString("ratio").equals("0.25"));check(nested.getJSONArray("types").toString().equals("[\"看图\",\"推理\"]"));
+   JSONObject sale=Gateway25.modelMetadata(new JSONObject("{\"rate\":\"1.50\",\"rateDiscount\":\"0.25\",\"rateDiscountTag\":\"限时活动\"}"),"sale");
+   check(sale.getString("ratio").equals("1.50")&&sale.getString("rateDiscount").equals("0.25")&&sale.getString("rateDiscountTag").equals("限时活动"));
+   check(!meta.has("rateDiscount")&&!meta.has("rateDiscountTag"));
    System.out.println("Gateway Java loopback, SSE and model metadata passed");
   }finally{server.stop(0);}
  }

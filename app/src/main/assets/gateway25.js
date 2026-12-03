@@ -14,15 +14,26 @@ function issue(c){
 }
 const modelRoute=c=>JSON.stringify([c.url,c.autoV1,c.ua,c.proxy,c.host,c.port,key()]);
 function fetchModels(){const c=config(),error=issue(c);if(error)return fail(error);const id=String(++serial);pending={id,route:modelRoute(c)};fail('正在从网关拉取模型列表…');Native.fetchModels27(JSON.stringify(c),key(),id);}
-function metadataLabel(m){
- const tags=[];if(m.ratio!=null&&String(m.ratio).trim())tags.push('倍率 '+m.ratio+'×');if(m.types?.length)tags.push(m.types.join(' / '));return tags.join(' · ');
+function metadataParts(m){
+ const parts=[];
+ if(m.ratio!=null&&String(m.ratio).trim())parts.push(['基准倍率 '+m.ratio+'×','']);
+ if(m.rateDiscount!=null&&String(m.rateDiscount).trim()){
+  parts.push(['限时倍率 '+m.rateDiscount+'×','modelDiscount40']);
+  if(m.rateDiscountTag)parts.push([m.rateDiscountTag,'']);
+ }
+ if(m.types?.length)parts.push([m.types.join(' / '),'']);
+ return parts;
+}
+function metadataLabel(m){return metadataParts(m).map(p=>p[0]).join(' · ');}
+function appendMetadata40(node,parts,separator=false){
+ parts.forEach(([text,cls],i)=>{if(separator||i)node.append(elem('span',' · '));const span=elem('span',text);if(cls)span.className=cls;node.append(span);});
 }
 function filterModels(){
  const picker=$('modelPick25'),search=val('modelSearch34').trim().toLowerCase().split(/\s+/).filter(Boolean),current=val('model').trim();
  const matches=[...modelMetadata.values()].filter(m=>search.every(q=>(m.id+' '+metadataLabel(m)).toLowerCase().includes(q)));
  picker.replaceChildren();$('modelCount39').textContent=!modelMetadata.size?'请先拉取模型':!matches.length?'没有匹配的模型':`显示 ${matches.length} / ${modelMetadata.size} 个模型`;
- for(const m of matches){const tags=metadataLabel(m),b=elem('button',m.id+(tags?' · '+tags:''));b.type='button';b.setAttribute('aria-pressed',String(m.id===current));b.onclick=()=>chooseModel(m.id);picker.append(b)}
- const info=$('modelInfo32'),model=modelMetadata.get(current);info.textContent=model?metadataLabel(model):'';info.hidden=!info.textContent;
+ for(const m of matches){const b=elem('button','');b.append(elem('span',m.id));appendMetadata40(b,metadataParts(m),true);b.type='button';b.setAttribute('aria-pressed',String(m.id===current));b.onclick=()=>chooseModel(m.id);picker.append(b)}
+ const info=$('modelInfo32'),model=modelMetadata.get(current);const parts=model?metadataParts(model):[];info.replaceChildren();appendMetadata40(info,parts);info.hidden=!parts.length;
 }
 function openModels(){const dialog=$('modelDialog39');$('modelSearch34').value='';filterModels();if(!dialog.open)dialog.showModal();}
 function closeModels(){const dialog=$('modelDialog39');if(dialog.open)dialog.close();}

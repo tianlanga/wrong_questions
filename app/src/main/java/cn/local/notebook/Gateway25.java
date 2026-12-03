@@ -74,6 +74,7 @@ final class Gateway25 {
                 JSONObject detail=modelMetadata(item,id),previous=list.get(id);
                 if(previous!=null){
                     if(!detail.has("ratio")&&previous.has("ratio"))detail.put("ratio",previous.opt("ratio"));
+                    for(String field:new String[]{"rateDiscount","rateDiscountTag"})if(!detail.has(field)&&previous.has(field))detail.put(field,previous.opt(field));
                     Set<String> tags=new LinkedHashSet<>();for(JSONObject m:new JSONObject[]{previous,detail}){JSONArray a=m.getJSONArray("types");for(int k=0;k<a.length();k++)tags.add(a.getString(k));}detail.put("types",new JSONArray(tags));
                 }
                 list.put(id,detail);
@@ -87,18 +88,25 @@ final class Gateway25 {
         for(String k:new String[]{"metadata","model_info","modelInfo","model","details","extra","attributes"}){JSONObject child=item.optJSONObject(k);if(child!=null)sources.add(child);}
         Set<String> types=new LinkedHashSet<>();
         for(JSONObject source:sources){
-            if(!o.has("ratio"))for(String field:new String[]{"rate","model_ratio","modelRatio","ratio","multiplier"}){
-                Object value=source.opt(field);if(!(value instanceof Number)&&!(value instanceof String))continue;
-                String raw=value.toString().trim().replaceFirst("(?i)\\s*[×x]$","");
-                if(!raw.matches("[+]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?"))continue;
-                try{double ratio=Double.parseDouble(raw);if(Double.isFinite(ratio)&&ratio>=0){o.put("ratio",raw);break;}}catch(NumberFormatException ignored){}
-            }
+            if(!o.has("ratio"))putRate(o,"ratio",source,new String[]{"rate","model_ratio","modelRatio","ratio","multiplier"});
+            if(!o.has("rateDiscount"))putRate(o,"rateDiscount",source,new String[]{"rateDiscount"});
+            if(!o.has("rateDiscountTag")&&source.opt("rateDiscountTag") instanceof String){String tag=source.optString("rateDiscountTag").trim();if(!tag.isEmpty())o.put("rateDiscountTag",tag);}
             String[][] flags={{"supports_vision","看图"},{"supports_audio","音频"},{"supports_tools","工具调用"},{"supports_reasoning","推理"}};
             for(String[] f:flags)if(enabled(source.opt(f[0])))types.add(f[1]);
             for(String k:new String[]{"supported_endpoint_types","input_modalities","output_modalities","modalities","supported_types","capabilities","type"})readTypes(types,k,source.opt(k));
             JSONObject arch=source.optJSONObject("architecture");if(arch!=null)for(String k:new String[]{"input_modalities","output_modalities","modality"})readTypes(types,k,arch.opt(k));
         }
         return o.put("types",new JSONArray(types));
+    }
+    static void putRate(JSONObject target,String key,JSONObject source,String[] fields) throws JSONException {
+        for(String field:fields){String value=rateValue(source.opt(field));if(value!=null){target.put(key,value);return;}}
+    }
+    static String rateValue(Object value){
+                if(!(value instanceof Number)&&!(value instanceof String))return null;
+                String raw=value.toString().trim().replaceFirst("(?i)\\s*[×x]$","");
+                if(!raw.matches("[+]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?"))return null;
+                try{double ratio=Double.parseDouble(raw);if(Double.isFinite(ratio)&&ratio>=0)return raw;}catch(NumberFormatException ignored){}
+        return null;
     }
     static boolean enabled(Object value){String s=String.valueOf(value).trim();return s.equalsIgnoreCase("true")||s.equals("1")||s.equalsIgnoreCase("yes");}
     static void readTypes(Set<String> types,String key,Object value){
