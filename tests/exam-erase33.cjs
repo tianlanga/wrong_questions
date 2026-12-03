@@ -1,0 +1,12 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const orig={width:100,height:200};
+const calls=[];
+const env={orig,c:{width:60,height:80},rect:[12,20,60,80],gen:1,activeSheet:1,document:{createElement:()=>({})},ctx:t=>({drawImage:(...args)=>calls.push([t,...args])})};
+vm.createContext(env);vm.runInContext(fs.readFileSync('app/src/main/assets/exam-erase33.js','utf8'),env);const run=s=>vm.runInContext(s,env);
+run('loadExamEraseCrop(true)');assert.equal(calls[0][1],orig);
+run('editExamErase(t=>t.erased=true)');assert.equal(run('examEraseSource(false)'),orig);assert.equal(calls.length,1);
+const page=run('examEraseSource(true)');assert.notEqual(page,orig);assert.equal(calls[1][1],orig);assert.equal(calls[2][1].erased,true);assert.deepEqual(calls[2].slice(2),[12,20]);
+run('loadExamEraseCrop(true)');assert.equal(calls[3][1],page);
+run('loadExamEraseCrop(false);saveExamEraseCrop()');assert.equal(calls[4][1],orig);
+run('gen++;resetExamErase()');assert.equal(run('examEraseSource(true)'),orig);
+console.log('Exam manual edits: original fallback, full-page placement, reset and page isolation passed');

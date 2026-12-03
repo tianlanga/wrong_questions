@@ -1,16 +1,16 @@
 const Exam=(()=>{
 let serial=0,active=null;
-function mode(grading){$('examPanel').hidden=!grading;$('pickPanel32').hidden=grading;$('examAutoLabel32').hidden=!grading;$('examMode32').setAttribute('aria-pressed',String(grading));$('pickMode32').setAttribute('aria-pressed',String(!grading));}
-function reset(){active=null;$('examStart').disabled=false;$('examStatus').textContent='';$('examResult').value='';$('examRubric').value='';mode(false);}
+function mode(grading){$('examPanel').hidden=!grading;$('pickPanel32').hidden=grading;$('examAutoLabel32').hidden=!grading;$('examManualLabel33').hidden=!grading;$('examMode32').setAttribute('aria-pressed',String(grading));$('pickMode32').setAttribute('aria-pressed',String(!grading));}
+function reset(){active=null;resetExamErase();$('examStart').disabled=false;$('examStatus').textContent='';$('examResult').value='';$('examRubric').value='';mode(false);}
 function start(){
  if(active)return;
  if($('editor').hidden)return fail('请先导入一页作答后的试卷。');
  const connection=Gateway.connection();if(connection.error)return fail(connection.error);
  const rubric=val('examRubric').trim();if(rubric.length>6000)return fail('参考答案或评分标准请控制在 6000 字以内。');
- const auto=$('examAuto32').checked;
- if(!confirm('将向已配置的 AI 网关发送去红笔、白底处理后的整页试卷（含学生作答）'+(rubric?'及评分参考':'')+'。如有不想上传的信息，请先遮挡再导入。'+(auto?'明确判错的纯文字题及答案将自动入库。':'本次不自动入库。')+'确认发送？'))return;
+ const auto=$('examAuto32').checked,manual=$('examManual33').checked;
+ if(!confirm('将向已配置的 AI 网关发送整页试卷（含学生作答）。'+(manual?'会先应用「核对题图」中的手工擦除，再去红笔、白底。':'忽略手工擦除，仅去红笔、白底。')+(rubric?'同时发送评分参考。':'')+'。如有不想上传的信息，请先遮挡再导入。'+(auto?'明确判错的纯文字题及答案将自动入库。':'本次不自动入库。')+'确认发送？'))return;
  let image,copy=document.createElement('canvas');
- try{copy.width=orig.width;copy.height=orig.height;const g=ctx(copy);g.drawImage(orig,0,0);const im=g.getImageData(0,0,copy.width,copy.height);Ink.red(im,false,85);Tune.paper(im);g.putImageData(im,0,0);image=copy.toDataURL('image/jpeg',.92);if(!image.startsWith('data:image/jpeg;base64,')||image.length>7500000)throw Error();}catch(e){return fail('无法处理试卷图片或图片过大，请缩小照片后重新导入。');}finally{copy.width=copy.height=1;}
+ try{copy.width=orig.width;copy.height=orig.height;const g=ctx(copy);g.drawImage(examEraseSource(manual),0,0);const im=g.getImageData(0,0,copy.width,copy.height);Ink.red(im,false,85);Tune.paper(im);g.putImageData(im,0,0);image=copy.toDataURL('image/jpeg',.92);if(!image.startsWith('data:image/jpeg;base64,')||image.length>7500000)throw Error();}catch(e){return fail('无法处理试卷图片或图片过大，请缩小照片后重新导入。');}finally{copy.width=copy.height=1;}
  const id=String(++serial),meta={};for(const field of ['person','grade','subject','topic','workbook'])meta[field]=val(field);meta.note=val('pageNote');
  active={id,gen,auto,meta};$('examStart').disabled=true;$('examStatus').textContent='正在批改，等待 AI 返回…';$('examResult').value='';Native.gradeExam31(JSON.stringify(connection.options),connection.key,rubric,image,id);fail('已发送处理后的当前页，请等待批改结果。');
 }
@@ -37,3 +37,4 @@ function done(raw){const [id,error,result]=JSON.parse(raw);if(!active||active.id
 return {mode,start,done,reset,parse,render,importWrong};})();
 function examDone31(raw){Exam.done(raw)}
 if(typeof Native.examAuto32==='function')$('examAuto32').checked=Native.examAuto32();
+if(typeof Native.examManual33==='function')$('examManual33').checked=Native.examManual33();
