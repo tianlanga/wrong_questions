@@ -15,6 +15,12 @@ public class Gateway27Test {
     check("Shiti-Test".equals(e.getRequestHeaders().getFirst("User-Agent")));
     String path=e.getRequestURI().getPath();
     switch(path){
+     case "/json/v1/chat/completions":case "/json/v1/responses":
+      e.getResponseHeaders().set("Content-Type","application/json");e.sendResponseHeaders(200,0);
+      String value="答案：{2} \" [例]";
+      JSONObject answer=new JSONObject().put("content",value);
+      String payload=path.endsWith("/responses")?new JSONObject().put("output_text",value).toString():new JSONObject().put("choices",new org.json.JSONArray().put(new JSONObject().put("message",answer))).toString();
+      try(var out=e.getResponseBody()){byte[] bytes=payload.getBytes(StandardCharsets.UTF_8);out.write(bytes,0,bytes.length-1);out.flush();out.write(bytes,bytes.length-1,1);out.flush();try{released.await(8,java.util.concurrent.TimeUnit.SECONDS);}catch(InterruptedException err){Thread.currentThread().interrupt();}}return;
      case "/stream/v1/chat/completions":case "/stream/v1/responses":
       e.getResponseHeaders().set("Content-Type","text/event-stream");e.sendResponseHeaders(200,0);
       String packet=path.endsWith("/responses")?"data: {\"type\":\"response.completed\",\"response\":{\"output_text\":\"答复\"}}\r\n\r\n":"data: {\"choices\":[{\"delta\":{\"content\":\"答复\"}}]}\n\ndata: [DONE]\n\n";
@@ -55,7 +61,7 @@ public class Gateway27Test {
    check(!meta.has("rateDiscount")&&!meta.has("rateDiscountTag"));
    o.put("url",root+"/stream").put("proxy","direct");
    long start=System.nanoTime();
-   try{for(String api:new String[]{"chat","responses"})check(Gateway25.solve(o.put("api",api),"","1+1").equals("答复"));check((System.nanoTime()-start)/1000000<5000);}finally{released.countDown();}
+   try{for(String api:new String[]{"chat","responses"})check(Gateway25.solve(o.put("api",api),"","1+1").equals("答复"));o.put("url",root+"/json");for(String api:new String[]{"chat","responses"})check(Gateway25.solve(o.put("api",api),"","1+1").equals("答案：{2} \" [例]"));check((System.nanoTime()-start)/1000000<5000);}finally{released.countDown();}
    System.out.println("Gateway Java loopback, SSE and model metadata passed");
   }finally{server.stop(0);}
  }

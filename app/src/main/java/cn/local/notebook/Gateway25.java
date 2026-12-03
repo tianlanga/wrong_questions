@@ -42,7 +42,8 @@ final class Gateway25 {
         return read(c,models,hasKey,null);
     }
     static String read(HttpURLConnection c,boolean models,boolean hasKey,Boolean responses) throws Exception {
-        int status=c.getResponseCode();
+        int status;
+        try{status=c.getResponseCode();}catch(SocketTimeoutException e){if(models)throw e;throw new Problem("网关未在 "+(c.getReadTimeout()/60000)+" 分钟内返回 HTTP 响应头。上游显示已完成，不代表网关已把结果转发给本机；本次未自动重发。");}
         if(status==401||status==403){
             if(!hasKey)throw new Problem("网关拒绝匿名"+(models?"读取模型列表":"解析题干")+"（HTTP "+status+"）。请检查网关是否允许匿名访问，或填写 Key 后重试。");
             if(status==401)throw new Problem("网关拒绝了 Key（HTTP 401），请检查 Key 是否正确或已过期。");
@@ -56,14 +57,22 @@ final class Gateway25 {
         if(status>=500)throw new Problem("网关服务暂时异常（HTTP "+status+"），请稍后重试。");
         if(status<200||status>=300)throw new Problem((models?"模型列表请求":"题干解析请求")+"被网关拒绝（HTTP "+status+"）。");
         try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){
-            byte[] b=new byte[8192];int n;int previous=0;ByteArrayOutputStream eventBytes=new ByteArrayOutputStream();boolean stream=false,known=false;
+            byte[] b=new byte[8192];int n;int previous=0;ByteArrayOutputStream eventBytes=new ByteArrayOutputStream();boolean stream=false,known=false;JsonBoundary json=new JsonBoundary();
             while((n=in.read(b))!=-1){
                 if(out.size()+n>4000000)throw new Problem("网关返回内容过大，请检查接口。");
                 if(responses==null){out.write(b,0,n);continue;}
                 for(int i=0;i<n;i++){
                     int ch=b[i]&255;out.write(ch);
                     if(!known&&!Character.isWhitespace(ch)){known=true;stream=ch!='{';}
-                    if(!stream)continue;eventBytes.write(ch);
+                    if(!stream){
+                        if(known&&json.feed(ch)){
+                            String candidate=out.toString("UTF-8");
+                            // Check the complete object before returning, including escaped strings.
+                            new JSONObject(candidate);return candidate;
+                        }
+                        continue;
+                    }
+                    eventBytes.write(ch);
                     if(ch=='\n'){
                         if(previous=='\n'){
                             String event=eventBytes.toString("UTF-8");eventBytes.reset();
@@ -74,6 +83,19 @@ final class Gateway25 {
                 }
             }
             return out.toString("UTF-8");
+        }catch(SocketTimeoutException e){
+            if(models)throw e;
+            throw new Problem("已收到网关响应头，但 "+(c.getReadTimeout()/60000)+" 分钟内未继续收到数据，答案尚未完整送达。本次未自动重发。");
+        }
+    }
+    static final class JsonBoundary {
+        int depth;boolean quoted,escaped;
+        boolean feed(int ch){
+            if(quoted){if(escaped)escaped=false;else if(ch=='\\')escaped=true;else if(ch=='"')quoted=false;return false;}
+            if(ch=='"')quoted=true;
+            else if(ch=='{'||ch=='[')depth++;
+            else if(ch=='}'||ch==']')return --depth==0;
+            return false;
         }
     }
     static boolean terminalEvent(String event,boolean responses){
