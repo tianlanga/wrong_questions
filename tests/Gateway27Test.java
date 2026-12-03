@@ -39,7 +39,10 @@ public class Gateway27Test {
    check(Gateway25.waitMillis(new JSONObject())==300000);
    check(Gateway25.waitMillis(new JSONObject().put("waitMinutes",10))==600000);
    check(Gateway25.waitMillis(new JSONObject().put("waitMinutes",99))==300000);
-   System.out.println("Gateway Java loopback and SSE decoding passed");
+   JSONObject meta=Gateway25.modelMetadata(new JSONObject("{\"rate\":\"0.50\",\"supports_vision\":true,\"supports_audio\":false,\"supports_tools\":true,\"supports_reasoning\":true,\"capabilities\":[\"vision\"],\"input_modalities\":[\"image\"]}"),"vision");
+   check(meta.getString("ratio").equals("0.50"));check(meta.getJSONArray("types").toString().equals("[\"看图\",\"工具调用\",\"推理\",\"输入：image\"]"));
+   JSONObject pricingOnly=Gateway25.modelMetadata(new JSONObject("{\"pricing\":{\"input\":1}}"),"other");check(!pricingOnly.has("ratio")&&pricingOnly.getJSONArray("types").length()==0);
+   System.out.println("Gateway Java loopback, SSE and model metadata passed");
   }finally{server.stop(0);}
  }
 }

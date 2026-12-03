@@ -77,12 +77,14 @@ final class Gateway25 {
     }
     static JSONObject modelMetadata(JSONObject item,String id) throws JSONException {
         JSONObject o=new JSONObject().put("id",id);
-        for(String field:new String[]{"model_ratio","modelRatio","ratio","multiplier"}){
+        for(String field:new String[]{"rate","model_ratio","modelRatio","ratio","multiplier"}){
             Object value=item.opt(field);if(!(value instanceof Number)&&!(value instanceof String))continue;
-            try{double ratio=Double.parseDouble(value.toString().trim());if(Double.isFinite(ratio)&&ratio>=0){o.put("ratio",ratio);break;}}catch(NumberFormatException ignored){}
+            try{double ratio=Double.parseDouble(value.toString().trim());if(Double.isFinite(ratio)&&ratio>=0){o.put("ratio",value.toString().trim());break;}}catch(NumberFormatException ignored){}
         }
         Set<String> types=new LinkedHashSet<>();
-        for(String k:new String[]{"supported_endpoint_types","input_modalities","output_modalities","modalities","supported_types","type"}){
+        String[][] flags={{"supports_vision","看图"},{"supports_audio","音频"},{"supports_tools","工具调用"},{"supports_reasoning","推理"}};
+        for(String[] f:flags)if(item.optBoolean(f[0],false))types.add(f[1]);
+        for(String k:new String[]{"supported_endpoint_types","input_modalities","output_modalities","modalities","supported_types","capabilities","type"}){
             JSONArray a=item.optJSONArray(k);if(a!=null)for(int i=0;i<a.length();i++)addType(types,k,a.opt(i));else addType(types,k,item.opt(k));
         }
         JSONObject arch=item.optJSONObject("architecture");if(arch!=null)for(String k:new String[]{"input_modalities","output_modalities","modality"}){
@@ -92,6 +94,14 @@ final class Gateway25 {
     }
     static void addType(Set<String> types,String key,Object v){
         if(!(v instanceof String))return;String t=((String)v).trim();if(t.isEmpty()||t.length()>60||types.size()>=18)return;
+        if("capabilities".equals(key)){
+            switch(t.toLowerCase(Locale.ROOT)){
+                case "vision": case "image":t="看图";break;
+                case "audio":t="音频";break;
+                case "tools":case "tool_calling":case "function_calling":t="工具调用";break;
+                case "reasoning":t="推理";break;
+            }
+        }
         types.add((key.startsWith("input_")?"输入：":key.startsWith("output_")?"输出：":"")+t);
     }
     static final String INSTRUCTIONS="为初中生给出答案和分步解析。若有多题且能看到学生作答，先汇总全部题目的正确、错误或待核对，再逐题说明；若只有题干，先列参考答案再逐题说明，不虚构批改结果。纯文本排版。若缺少题图或疑似错字请明确说明，不要猜。";

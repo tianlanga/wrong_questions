@@ -15,12 +15,19 @@ function issue(c){
 const modelRoute=c=>JSON.stringify([c.url,c.autoV1,c.ua,c.proxy,c.host,c.port,key()]);
 function fetchModels(){const c=config(),error=issue(c);if(error)return fail(error);const id=String(++serial);pending={id,route:modelRoute(c)};fail('正在从网关拉取模型列表…');Native.fetchModels27(JSON.stringify(c),key(),id);}
 function metadataLabel(m){
- const ratio=m.ratio==null?'倍率未提供':('倍率 '+m.ratio+'×');
- return ratio+' · '+(m.types?.length?m.types.join(' / '):'支持类型未提供');
+ const tags=[];if(m.ratio!=null&&String(m.ratio).trim())tags.push('倍率 '+m.ratio+'×');if(m.types?.length)tags.push(m.types.join(' / '));return tags.join(' · ');
 }
-function modelChanged(){const id=val('model').trim();$('modelPick25').value=modelMetadata.has(id)?id:'';const m=modelMetadata.get(id);$('modelInfo32').textContent=m?metadataLabel(m):'';save();}
-function modelsDone(raw){const [id,err,models]=JSON.parse(raw),c=config();if(!pending||id!==pending.id)return;const p=pending;pending=null;if(modelRoute(c)!==p.route)return;if(err)return fail(err);const picker=$('modelPick25');picker.replaceChildren(elem('option','选择模型…'));picker.options[0].value='';modelMetadata.clear();for(const item of models){const m=typeof item==='string'?{id:item}:item;modelMetadata.set(m.id,m);const option=elem('option',m.id+' · '+metadataLabel(m));option.value=m.id;picker.append(option)}picker.value=modelMetadata.has(c.model)?c.model:'';const m=modelMetadata.get(c.model);$('modelInfo32').textContent=m?metadataLabel(m):'';fail('已更新 '+models.length+' 个模型，请在下拉框选择。');}
-function clearModels(){pending=null;modelMetadata.clear();$('modelInfo32').textContent='';const s=$('modelPick25');s.replaceChildren(elem('option','请先拉取模型'));s.options[0].value='';}
+function filterModels(){
+ const picker=$('modelPick25'),search=val('modelSearch34').trim().toLowerCase().split(/\s+/).filter(Boolean),current=val('model').trim();
+ const matches=[...modelMetadata.values()].filter(m=>search.every(q=>(m.id+' '+metadataLabel(m)).toLowerCase().includes(q)));
+ picker.replaceChildren(elem('option',!modelMetadata.size?'请先拉取模型':matches.length?'选择模型…':'没有匹配的模型'));picker.options[0].value='';
+ for(const m of matches){const text=metadataLabel(m),o=elem('option',text?m.id+' · '+text:m.id);o.value=m.id;picker.append(o)}
+ picker.value=matches.some(m=>m.id===current)?current:'';
+ const info=$('modelInfo32'),model=modelMetadata.get(current);info.textContent=model?metadataLabel(model):'';info.hidden=!info.textContent;
+}
+function modelChanged(){filterModels();save();}
+function modelsDone(raw){const [id,err,models]=JSON.parse(raw),c=config();if(!pending||id!==pending.id)return;const p=pending;pending=null;if(modelRoute(c)!==p.route)return;if(err)return fail(err);modelMetadata.clear();for(const item of models){const m=typeof item==='string'?{id:item}:item;modelMetadata.set(m.id,m)}filterModels();fail('已更新 '+models.length+' 个模型，可搜索或从下拉框选择。');}
+function clearModels(){pending=null;modelMetadata.clear();$('modelSearch34').value='';filterModels();}
 function chooseModel(){const name=val('modelPick25');if(!name)return;$('model').value=name;modelChanged();fail('已选择模型：'+name);}
 function save(){Native.saveGateway27(JSON.stringify(config()));}
 function netChanged(){$('proxyAddr27').hidden=!explicit(config());clearModels();save();}
@@ -51,7 +58,7 @@ function answerDone(raw){
 }
 function solveError(raw){const [id,message]=JSON.parse(raw);if(take(id))fail(message);}
 function connection(){const options=config();return {options,key:key(),error:issue(options)||(!options.model?'请在「设置 → 自定义 AI 网关」选择支持图片的模型。':'')}}
-return {connection,modelChanged,load,save,netChanged,syncWait,fetchModels,modelsDone,clearModels,chooseModel,solve,answerDone,solveError};})();
+return {connection,modelChanged,filterModels,load,save,netChanged,syncWait,fetchModels,modelsDone,clearModels,chooseModel,solve,answerDone,solveError};})();
 function modelsDone25(raw){Gateway.modelsDone(raw)}
 function solveError25(raw){Gateway.solveError(raw)}
 Gateway.load();
