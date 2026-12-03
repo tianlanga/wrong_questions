@@ -1,11 +1,11 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-let calls=[],saved=[],accept=false,error='',order=[];
+let cancelled=[],calls=[],saved=[],accept=false,error='',order=[];
 const els={};const $=id=>els[id]??={value:'',hidden:false,checked:false,setAttribute(){}};
 const orig={width:100,height:200},edited={width:100,height:200};const im={};
-const env={$,orig,resetExamErase(){},examEraseSource:manual=>manual?edited:orig,gen:1,val:id=>$(id).value,confirm:()=>accept,fail:s=>error=s,refresh(){},document:{createElement:()=>({toDataURL:()=> 'data:image/jpeg;base64,YWJj'})},ctx:()=>({drawImage(o){assert.equal(o,$('examManual33').checked?edited:orig);order.push('copy')},getImageData:()=>im,putImageData(o){assert.equal(o,im);order.push('commit')}}),Ink:{red(o){assert.equal(o,im);order.push('red')}},Tune:{paper(o){assert.equal(o,im);order.push('white')}},Native:{gradeExam31:(...args)=>calls.push(args),list:()=>JSON.stringify(Object.fromEntries(saved.map((v,i)=>[i,v]))),save:(j,p,a)=>{assert.equal(p,'');assert.equal(a,'');saved.push(JSON.parse(j));return 'id'}},Gateway:{connection:()=>({options:{model:'vision'},key:'',error:''})}};
+const env={$,orig,workBegin42(){},workEnd42(){},resetExamErase(){},examEraseSource:manual=>manual?edited:orig,gen:1,val:id=>$(id).value,confirm:()=>accept,fail:s=>error=s,refresh(){},document:{createElement:()=>({toDataURL:()=> 'data:image/jpeg;base64,YWJj'})},ctx:()=>({drawImage(o){assert.equal(o,$('examManual33').checked?edited:orig);order.push('copy')},getImageData:()=>im,putImageData(o){assert.equal(o,im);order.push('commit')}}),Ink:{red(o){assert.equal(o,im);order.push('red')}},Tune:{paper(o){assert.equal(o,im);order.push('white')}},Native:{cancelExam42:id=>cancelled.push(id),gradeExam31:(...args)=>calls.push(args),list:()=>JSON.stringify(Object.fromEntries(saved.map((v,i)=>[i,v]))),save:(j,p,a)=>{assert.equal(p,'');assert.equal(a,'');saved.push(JSON.parse(j));return 'id'}},Gateway:{connection:()=>({options:{model:'vision'},key:'',error:''})}};
 vm.createContext(env);vm.runInContext(fs.readFileSync('app/src/main/assets/readable18.js','utf8'),env);vm.runInContext(fs.readFileSync('app/src/main/assets/ai-math41.js','utf8'),env);vm.runInContext(fs.readFileSync('app/src/main/assets/exam31.js','utf8'),env);const run=s=>vm.runInContext(s,env);
 run('Exam.mode(true);Exam.start()');assert.equal(calls.length,0);assert.equal($('pickPanel32').hidden,true);assert.equal($('examPanel').hidden,false);
-accept=true;$('examRubric').value='第1题 B';run('Exam.start();Exam.start()');assert.equal(calls.length,1);assert.deepEqual(order,['copy','red','white','commit']);assert.deepEqual(calls[0].slice(1),['','第1题 B','data:image/jpeg;base64,YWJj','1']);assert.equal($('examStart').disabled,true);
+accept=true;$('examRubric').value='第1题 B';run('Exam.start();Exam.start()');assert.equal(calls.length,1);assert.deepEqual(order,['copy','red','white','commit']);assert.deepEqual(calls[0].slice(1),['','第1题 B','data:image/jpeg;base64,YWJj','1']);assert.equal($('examRetry42').hidden,false);assert.match(error,/已发送/);
 const wrong={id:'1',status:'wrong',format:'text',complete:true,stem:'1+1=?',answer:'2',explanation:'加法'};
 const response=JSON.stringify({questions:[wrong,{...wrong,id:'2',format:'table'},{...wrong,id:'3',format:'image'},{...wrong,id:'4',status:'review'},{...wrong,id:'5',complete:false}]});
 env.examDone31(JSON.stringify(['1','',response]));assert.equal(saved.length,0);assert.match($('examResult').value,/一、全部题目判定\n1：错误[\s\S]*5：错误\n\n二、逐题说明/);
@@ -13,4 +13,9 @@ $('examManual33').checked=true;$('examAuto32').checked=true;$('person').value='�
 run('Exam.start()');env.examDone31(JSON.stringify(['3','',response]));assert.equal(saved.length,1);
 run('Exam.start();gen++;Exam.reset()');env.examDone31(JSON.stringify(['4','','旧页结果']));assert.equal($('examResult').value,'');assert.equal($('pickPanel32').hidden,false);
 run('Exam.mode(true);Exam.start()');env.examDone31(JSON.stringify(['5','失败','']));assert.equal(error,'失败');assert.equal($('examStart').disabled,false);
+run('Exam.start();Exam.start(true)');assert.equal(cancelled.at(-1),'6');assert.equal(calls.at(-1)[4],'7');
+env.examDone31(JSON.stringify(['6','','过时结果']));assert.equal($('examResult').value,'');
+const sample=JSON.stringify({questions:['review','correct','blank','blank','partial'].map((status,i)=>({...wrong,id:String(i+8),status,stem:'第'+(i+8)+'题完整题干'}))});
+$('examAuto32').checked=true; // Keep enabled throughout the request.
+env.examDone31(JSON.stringify(['7','',sample]));assert.equal(saved.length,4);assert.match($('examStatus').textContent,/自动入库 3 题，跳过 2 题/);assert.match($('examStatus').textContent,/待核对 1 题、正确 1 题/);
 console.log('Exam: modes, consent, preprocessing order, summaries, selective import and stale page passed');

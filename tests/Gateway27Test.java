@@ -7,12 +7,18 @@ public class Gateway27Test {
  static void check(boolean b){if(!b)throw new AssertionError();}
  public static void main(String[] argv)throws Exception{
   HttpServer server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+  var released=new java.util.concurrent.CountDownLatch(1);
+  server.setExecutor(command->{Thread thread=new Thread(command);thread.setDaemon(true);thread.start();});
   server.createContext("/",e->{int code=200;String result;
    try{
     boolean auth="Bearer demo".equals(e.getRequestHeaders().getFirst("Authorization"));
     check("Shiti-Test".equals(e.getRequestHeaders().getFirst("User-Agent")));
     String path=e.getRequestURI().getPath();
     switch(path){
+     case "/stream/v1/chat/completions":case "/stream/v1/responses":
+      e.getResponseHeaders().set("Content-Type","text/event-stream");e.sendResponseHeaders(200,0);
+      String packet=path.endsWith("/responses")?"data: {\"type\":\"response.completed\",\"response\":{\"output_text\":\"答复\"}}\r\n\r\n":"data: {\"choices\":[{\"delta\":{\"content\":\"答复\"}}]}\n\ndata: [DONE]\n\n";
+      try(var out=e.getResponseBody()){out.write(packet.getBytes(StandardCharsets.UTF_8));out.flush();try{released.await(8,java.util.concurrent.TimeUnit.SECONDS);}catch(InterruptedException err){Thread.currentThread().interrupt();}}return;
      case "/v1/models":check(!auth&&e.getRequestHeaders().getFirst("Authorization")==null);result="{\"data\":[{\"id\":\"test\"}]}";break;
      case "/v1/chat/completions":case "/custom/chat/completions":
       check(e.getRequestHeaders().getFirst("Authorization")==null);check(new JSONObject(new String(e.getRequestBody().readAllBytes(),StandardCharsets.UTF_8)).getJSONArray("messages").getJSONObject(1).getString("content").equals("1+1"));
@@ -47,6 +53,9 @@ public class Gateway27Test {
    JSONObject sale=Gateway25.modelMetadata(new JSONObject("{\"rate\":\"1.50\",\"rateDiscount\":\"0.25\",\"rateDiscountTag\":\"限时活动\"}"),"sale");
    check(sale.getString("ratio").equals("1.50")&&sale.getString("rateDiscount").equals("0.25")&&sale.getString("rateDiscountTag").equals("限时活动"));
    check(!meta.has("rateDiscount")&&!meta.has("rateDiscountTag"));
+   o.put("url",root+"/stream").put("proxy","direct");
+   long start=System.nanoTime();
+   try{for(String api:new String[]{"chat","responses"})check(Gateway25.solve(o.put("api",api),"","1+1").equals("答复"));check((System.nanoTime()-start)/1000000<5000);}finally{released.countDown();}
    System.out.println("Gateway Java loopback, SSE and model metadata passed");
   }finally{server.stop(0);}
  }
