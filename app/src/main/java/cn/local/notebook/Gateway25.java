@@ -70,27 +70,41 @@ final class Gateway25 {
             JSONArray data=new JSONObject(read(c,true,!key.isEmpty())).getJSONArray("data");Map<String,JSONObject> list=new TreeMap<>();
             for(int i=0;i<data.length();i++){
                 JSONObject item=data.optJSONObject(i);if(item==null)continue;
-                String id=item.optString("id").trim();if(!id.isEmpty())list.put(id,modelMetadata(item,id));
+                String id=item.optString("id").trim();if(id.isEmpty())continue;
+                JSONObject detail=modelMetadata(item,id),previous=list.get(id);
+                if(previous!=null){
+                    if(!detail.has("ratio")&&previous.has("ratio"))detail.put("ratio",previous.opt("ratio"));
+                    Set<String> tags=new LinkedHashSet<>();for(JSONObject m:new JSONObject[]{previous,detail}){JSONArray a=m.getJSONArray("types");for(int k=0;k<a.length();k++)tags.add(a.getString(k));}detail.put("types",new JSONArray(tags));
+                }
+                list.put(id,detail);
             }
             if(list.isEmpty())throw new Problem("网关没有返回可选模型，请检查权限，或手动填写模型名。");return new JSONArray(list.values());
         }finally{c.disconnect();}
     }
     static JSONObject modelMetadata(JSONObject item,String id) throws JSONException {
         JSONObject o=new JSONObject().put("id",id);
-        for(String field:new String[]{"rate","model_ratio","modelRatio","ratio","multiplier"}){
-            Object value=item.opt(field);if(!(value instanceof Number)&&!(value instanceof String))continue;
-            try{double ratio=Double.parseDouble(value.toString().trim());if(Double.isFinite(ratio)&&ratio>=0){o.put("ratio",value.toString().trim());break;}}catch(NumberFormatException ignored){}
-        }
+        List<JSONObject> sources=new ArrayList<>();sources.add(item);
+        for(String k:new String[]{"metadata","model_info","modelInfo","model","details","extra","attributes"}){JSONObject child=item.optJSONObject(k);if(child!=null)sources.add(child);}
         Set<String> types=new LinkedHashSet<>();
-        String[][] flags={{"supports_vision","看图"},{"supports_audio","音频"},{"supports_tools","工具调用"},{"supports_reasoning","推理"}};
-        for(String[] f:flags)if(item.optBoolean(f[0],false))types.add(f[1]);
-        for(String k:new String[]{"supported_endpoint_types","input_modalities","output_modalities","modalities","supported_types","capabilities","type"}){
-            JSONArray a=item.optJSONArray(k);if(a!=null)for(int i=0;i<a.length();i++)addType(types,k,a.opt(i));else addType(types,k,item.opt(k));
-        }
-        JSONObject arch=item.optJSONObject("architecture");if(arch!=null)for(String k:new String[]{"input_modalities","output_modalities","modality"}){
-            JSONArray a=arch.optJSONArray(k);if(a!=null)for(int i=0;i<a.length();i++)addType(types,k,a.opt(i));else addType(types,k,arch.opt(k));
+        for(JSONObject source:sources){
+            if(!o.has("ratio"))for(String field:new String[]{"rate","model_ratio","modelRatio","ratio","multiplier"}){
+                Object value=source.opt(field);if(!(value instanceof Number)&&!(value instanceof String))continue;
+                String raw=value.toString().trim().replaceFirst("(?i)\\s*[×x]$","");
+                if(!raw.matches("[+]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?"))continue;
+                try{double ratio=Double.parseDouble(raw);if(Double.isFinite(ratio)&&ratio>=0){o.put("ratio",raw);break;}}catch(NumberFormatException ignored){}
+            }
+            String[][] flags={{"supports_vision","看图"},{"supports_audio","音频"},{"supports_tools","工具调用"},{"supports_reasoning","推理"}};
+            for(String[] f:flags)if(enabled(source.opt(f[0])))types.add(f[1]);
+            for(String k:new String[]{"supported_endpoint_types","input_modalities","output_modalities","modalities","supported_types","capabilities","type"})readTypes(types,k,source.opt(k));
+            JSONObject arch=source.optJSONObject("architecture");if(arch!=null)for(String k:new String[]{"input_modalities","output_modalities","modality"})readTypes(types,k,arch.opt(k));
         }
         return o.put("types",new JSONArray(types));
+    }
+    static boolean enabled(Object value){String s=String.valueOf(value).trim();return s.equalsIgnoreCase("true")||s.equals("1")||s.equalsIgnoreCase("yes");}
+    static void readTypes(Set<String> types,String key,Object value){
+        if(value instanceof JSONArray){JSONArray a=(JSONArray)value;for(int i=0;i<a.length();i++)addType(types,key,a.opt(i));}
+        else if(value instanceof JSONObject){JSONObject o=(JSONObject)value;for(Iterator<String> it=o.keys();it.hasNext();){String name=it.next();if(enabled(o.opt(name)))addType(types,key,name);}}
+        else if(value instanceof String){for(String t:((String)value).split("[,，;|]+"))addType(types,key,t);}
     }
     static void addType(Set<String> types,String key,Object v){
         if(!(v instanceof String))return;String t=((String)v).trim();if(t.isEmpty()||t.length()>60||types.size()>=18)return;
