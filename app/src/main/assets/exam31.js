@@ -16,7 +16,7 @@ function start(){
 }
 const statuses={correct:'正确',wrong:'错误',partial:'部分正确',blank:'未作答',review:'待核对'};
 const str=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';
-function parse(result){try{const raw=result.trim().replace(/^```(?:json)?\s*\n/i,'').replace(/\n```\s*$/,'');const o=JSON.parse(raw);if(!Array.isArray(o.questions)||o.questions.length<1||o.questions.length>100)return null;let seen=new Set();return o.questions.map(q=>{if(!q||typeof q!=='object')throw Error();const id=str(q.id,40);if(!id||seen.has(id))throw Error();seen.add(id);return {id,status:Object.prototype.hasOwnProperty.call(statuses,q.status)?q.status:'review',format:q.format,complete:q.complete===true,stem:str(q.stem,4000),answer:str(q.answer,4000),explanation:str(q.explanation,4000)};});}catch(e){return null;}}
+function parse(result){try{const raw=result.trim().replace(/^```(?:json)?\s*\n/i,'').replace(/\n```\s*$/,'');const o=JSON.parse(raw);if(!Array.isArray(o.questions)||o.questions.length<1||o.questions.length>100)return null;let seen=new Set();return o.questions.map(q=>{if(!q||typeof q!=='object')throw Error();const id=str(q.id,40);if(!id||seen.has(id))throw Error();seen.add(id);return {id,status:Object.prototype.hasOwnProperty.call(statuses,q.status)?q.status:'review',format:q.format,complete:q.complete===true,stem:plainAiMath41(str(q.stem,4000)),answer:plainAiMath41(str(q.answer,4000)),explanation:plainAiMath41(str(q.explanation,4000))};});}catch(e){return null;}}
 function render(questions){return '一、全部题目判定\n'+questions.map(q=>q.id+'：'+statuses[q.status]).join('\n')+'\n\n二、逐题说明\n'+questions.map(q=>q.id+'：'+(q.explanation||'待补充说明')+(q.answer?'\n参考答案：'+q.answer:'')).join('\n\n');}
 function importWrong(questions,meta){
  const key=(j)=>JSON.stringify([j.person||'',j.grade||'',j.workbook||'',j.note||'',(j.text||'').trim().replace(/\s+/g,' ')]);
@@ -29,7 +29,7 @@ function importWrong(questions,meta){
 }
 function done(raw){const [id,error,result]=JSON.parse(raw);if(!active||active.id!==id||active.gen!==gen)return;const job=active;active=null;$('examStart').disabled=false;
  if(error){$('examStatus').textContent=error;return fail(error);}
- const questions=parse(result);$('examResult').value=questions?render(questions):result;
+ const questions=parse(result);$('examResult').value=questions?render(questions):plainAiMath41(result);
  let message='批改完成，请对照原卷复核。';
  if(job.auto&&$('examAuto32').checked){try{message+=' '+(questions?importWrong(questions,job.meta):'AI 未返回可校验的逐题数据，本次未自动入库。');}catch(e){message+=' 自动入库未能完成，请检查档案。';}}
  $('examStatus').textContent=message;fail(message);

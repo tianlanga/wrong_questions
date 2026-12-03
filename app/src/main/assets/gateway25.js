@@ -65,7 +65,7 @@ function answerDone(raw){
  const [id,text]=JSON.parse(raw),r=take(id);if(!r)return;
  if(typeof text!=='string'||!text.trim())return fail('模型没有返回可写入的答案。');
  const field=$('answer');if(field.value!==r.answer&&!confirm('等待期间已修改答案框，是否用 AI 返回内容替换？'))return fail('已保留你修改的答案。');
- field.value=text;if(typeof field.scrollIntoView==='function')field.scrollIntoView({block:'nearest'});
+ field.value=plainAiMath41(text);if(typeof field.scrollIntoView==='function')field.scrollIntoView({block:'nearest'});
  fail('AI 解析已填入「答案和解析」，请核对后保存。');
 }
 function solveError(raw){const [id,message]=JSON.parse(raw);if(take(id))fail(message);}
